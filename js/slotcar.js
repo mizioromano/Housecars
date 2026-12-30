@@ -1,0 +1,97 @@
+// Fisica dell'auto nello slot: motore elettrico, magnete, aderenza, ribaltamento. Nessuna dipendenza.
+export const CAR = {
+  vMax: 4.1,      // m/s a vuoto con grilletto a fondo
+  acc: 13,       // m/s² di spunto del motore
+  roll: .55,      // attrito di rotolamento e dello spazzolino
+  drag: .035,
+  magnet: 4.6,    // m/s² di carico in più dato dal magnete sulle rotaie
+  h: .0195, b: .0245, // altezza baricentro e semicarreggiata: decidono quando ti accappotti
+  inertia: .0060, // inerzia al rollio per unità di massa (addolcita, per dare il tempo di reagire)
+  crash: .92,     // rad: oltre non torna più giù
+  mu: 1.15,
+};
+const G = 9.81;
+
+export function limits(track) {
+  for (const l of track.lanes) {
+    const n = track.n, v = l.vLim = new Float32Array(n);
+    for (let i = 0; i < n; i++) { let a = .3, b = 7; for (let k = 0; k < 18; k++) { const m = (a + b) / 2, f = forces(track, l, i, m); if (Math.abs(f.lat) * CAR.h > f.nrm * CAR.b || f.nrm < 1) b = m; else a = m; } v[i] = a; }
+    // in un tratto capovolto il limite è la velocità MINIMA, non quella massima
+    for (let i = 0; i < n; i++) if (track.loop[i]) v[i] = 7;
+    const p = l.vRef = Float32Array.from(v, x => Math.min(x, CAR.vMax));
+    for (let k = 2 * n - 1; k >= 0; k--) { const i = k % n, j = (i + 1) % n; p[i] = Math.min(p[i], Math.sqrt(p[j] ** 2 + 2 * 3.1 * (l.s[i + 1] - l.s[i]))); }
+  }
+}
+function forces(tr, l, i, v) {
+  const a = i * 3, v2 = v * v, { K } = l, { U, R } = tr;
+  const fx = v2 * K[a], fy = v2 * K[a + 1] + G, fz = v2 * K[a + 2];
+  return { nrm: fx * U[a] + fy * U[a + 1] + fz * U[a + 2] + CAR.magnet, lat: fx * R[a] + fy * R[a + 1] + fz * R[a + 2], up: U[a + 1] };
+}
+
+export class SlotCar {
+  constructor(track, lane) { this.setTrack(track, lane); }
+  setTrack(track, lane) { this.track = track; this.lane = lane; this.reset(); }
+  reset(s = -.12) {
+    Object.assign(this, { s, v: 0, tilt: 0, tiltV: 0, side: 1, yaw: 0, yawV: 0, load: 0, nrm: G, lat: 0, trigger: 0, acc: 0, crashed: null, lap: s < 0 ? -1 : 0, slip: 0 });
+    this.locate();
+  }
+  locate() {
+    const l = this.track.lanes[this.lane], n = this.track.n, L = l.len; let s = ((this.s % L) + L) % L;
+    let i = Math.min(n - 1, Math.floor(s / L * n)); while (l.s[i] > s) i--; while (l.s[i + 1] <= s && i < n - 1) i++;
+    this.i = i; this.f = (s - l.s[i]) / (l.s[i + 1] - l.s[i]); return i;
+  }
+  /** Avanza di dt con grilletto 0…1. Ritorna 'crash' | 'lap' | null. */
+  step(dt, trigger) {
+    if (this.crashed) return null;
+    const { track: tr } = this, l = tr.lanes[this.lane], C = CAR; this.trigger = trigger;
+    const i = this.locate(), F = forces(tr, l, i, this.v), side = F.lat >= 0 ? -1 : 1, o = Math.abs(F.lat);
+    // --- ribaltamento: pendolo inverso sulla ruota esterna
+    if (this.tilt <= 0) this.side = side;
+    const oo = side === this.side ? o : -o, ph = this.tilt, c = Math.cos(ph), s = Math.sin(ph);
+    const nrm = F.nrm - C.magnet * Math.min(1, ph / .4); // alzandosi perde il magnete
+    this.nrm = nrm; this.lat = F.lat; this.load = nrm > .2 ? o * C.h / (nrm * C.b) : 2;
+    const tq = oo * (C.h * c + C.b * s) - nrm * (C.b * c - C.h * s);
+    this.tiltV += tq / C.inertia * dt; if (ph > 0 && tq < 0) this.tiltV -= this.tiltV * 2 * dt;
+    this.tilt += this.tiltV * dt; if (this.tilt <= 0) { this.tilt = 0; this.tiltV = 0; }
+    // --- coda che scivola prima del limite
+    const want = Math.max(0, this.load - .55) * .5 * -Math.sign(F.lat) * Math.min(1, this.v), k = 260, d = 20;
+    this.yawV += ((want - this.yaw) * k - this.yawV * d) * dt; this.yaw += this.yawV * dt; this.slip = Math.abs(this.yaw);
+    // --- lungo lo slot
+    let m = C.acc * (trigger - this.v / C.vMax); if (m < 0) m *= .55; const grip = C.mu * Math.max(0, nrm) * .75; m = Math.max(-grip, Math.min(grip, m));
+    const g = -G * l.T[i * 3 + 1], v0 = this.v;
+    let a = m + g - C.drag * this.v * Math.abs(this.v) - this.slip * 6 * Math.min(1, this.v);
+    const fr = C.roll * dt; this.v += a * dt; this.v = Math.abs(this.v) < fr ? 0 : this.v - Math.sign(this.v) * fr;
+    this.acc += ((this.v - v0) / dt - this.acc) * Math.min(1, dt * 14);
+    this.s += this.v * dt; this.locate();
+    if (this.tilt > C.crash) { this.crashed = 'roll'; return 'crash'; }
+    if (F.nrm < 0) { this.crashed = F.up < .3 ? 'drop' : 'fly'; return 'crash'; }
+    const lap = Math.floor(this.s / l.len); if (lap > this.lap) { this.lap = lap; return 'lap'; }
+    return null;
+  }
+  /** Punto sicuro dove rimettere l'auto dopo un incidente. */
+  recover() {
+    const tr = this.track, n = tr.n, l = tr.lanes[this.lane], back = Math.round(.75 / tr.ds); let i = this.i, base = Math.floor(this.s / l.len) * l.len;
+    for (let k = 0; k < n; k++) {
+      const j = (i - k + n) % n; let ok = tr.U[j * 3 + 1] > .85 && Math.abs(tr.T[j * 3 + 1]) < .3;
+      for (let q = -8; ok && q < back; q += 4) if (tr.loop[(j + q + n) % n]) ok = false;
+      if (ok) { let s = base + l.s[j]; if (s > this.s) s -= l.len; const lap = this.lap; this.reset(s); this.lap = Math.max(lap, Math.floor(s / l.len)); return; }
+    }
+    this.reset(base);
+  }
+}
+
+/** Pilota automatico: segue il profilo di velocità con una bravura 0…1. */
+export function autopilot(car, skill) {
+  const l = car.track.lanes[car.lane], n = car.track.n, look = Math.round(car.v * .07 / car.track.ds), v = l.vRef[(car.i + look) % n] * skill;
+  return Math.max(0, Math.min(1, v / CAR.vMax + (v - car.v) * 1.6 + .06));
+}
+/** Un giro simulato: la pista deve essere percorribile su entrambe le corsie. */
+export function validate(track) {
+  limits(track); track.refLap = [];
+  for (let k = 0; k < 2; k++) for (const skill of [.92, .72]) {
+    const c = new SlotCar(track, k), dt = 1 / 240; let t = 0, done = false;
+    for (; t < 60; t += dt) { const e = c.step(dt, autopilot(c, skill)); if (e === 'crash') return false; if (e === 'lap' && c.lap >= 1) { done = true; break; } }
+    if (!done) return false; if (skill > .9) track.refLap[k] = t;
+  }
+  return true;
+}
