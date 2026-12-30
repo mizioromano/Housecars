@@ -8,7 +8,7 @@ import { CarModel, GARAGE, loadCars } from './cars.js';
 import { Crash, conePlaces, initPhysics } from './crash.js';
 import { defaultRoom, roomFromPlanes, roomProxies, demoRoom } from './room.js';
 import { FX } from './fx.js';
-import { Sound } from './audio.js';
+import { Sound } from './audio.js?v=2';
 import { Board, Grip, fmt } from './hud.js';
 
 const $ = id => document.getElementById(id), LAPS = 10, H = 1 / 240, V3 = THREE.Vector3;
@@ -70,14 +70,14 @@ const wpos = o => world.localToWorld(o.clone());
 const tv = new V3(), carPos = s => tv.copy(s.model.group.position), velOf = s => { const l = G.tr.lanes[s.car.lane], i = s.car.i * 3; return new V3(l.T[i], l.T[i + 1], l.T[i + 2]).multiplyScalar(s.car.v); };
 
 function crash(s) {
-  const p = carPos(s).clone(); s.crashes++; s.st = 'crash'; G.phys.release(s.body, s.car); fx.sparks(p, 26, velOf(s)); fx.smoke(p, 6, 1.6); sound.crash(.6, wpos(p)); if (human(s.k)) buzz(s.k, 1, 180);
+  const p = carPos(s).clone(); s.crashes++; s.st = 'crash'; G.phys.release(s.body, s.car); fx.sparks(p, 26, velOf(s)); fx.smoke(p, 6, 1.6); s.tum = 0; sound.hit(.45, wpos(p)); if (human(s.k)) buzz(s.k, 1, 180);
 }
 function backOnTrack(s) { s.st = 'back'; s.tb = 0; s.from = s.model.group.position.clone(); s.fq = s.model.group.quaternion.clone(); s.car.recover(); s.model.pose(s.car); s.to = s.model.group.position.clone(); s.tq = s.model.group.quaternion.clone(); }
 
 function runCar(s, dt, live) {
   const { car, model } = s; model.dt = dt;
-  if (s.st === 'crash') { model.spin(car.v *= Math.exp(-dt * 1.5)); if ((s.body.still > .45 && s.body.t > .8) || s.body.t > 3) backOnTrack(s); sound.car(s.k, 0, 0, 0); return; }
-  if (s.st === 'back') { s.tb += dt / .75; const t = Math.min(1, s.tb), e = t * t * (3 - 2 * t); model.group.position.lerpVectors(s.from, s.to, e).y += Math.sin(Math.PI * t) * .16; model.group.quaternion.slerpQuaternions(s.fq, s.tq, e); if (t >= 1) { s.st = 'run'; G.phys.capture(s.body); sound.click(wpos(s.to)); if (human(s.k)) buzz(s.k, .4, 40); } return; }
+  if (s.st === 'crash') { model.spin(car.v *= Math.exp(-dt * 1.5)); if ((s.body.still > .45 && s.body.t > .8) || s.body.t > 3) backOnTrack(s); sound.car(s.k, Math.max(0, car.v - s.body.t * 5), 0, 0, wpos(carPos(s))); return; }
+  if (s.st === 'back') { s.tb += dt / .75; const t = Math.min(1, s.tb), e = t * t * (3 - 2 * t); model.group.position.lerpVectors(s.from, s.to, e).y += Math.sin(Math.PI * t) * .16; model.group.quaternion.slerpQuaternions(s.fq, s.tq, e); if (t >= 1) { s.st = 'run'; G.phys.capture(s.body); sound.snap(wpos(s.to)); if (human(s.k)) buzz(s.k, .4, 40); } return; }
   let gas = 0;
   if (live && !s.done) { if (human(s.k)) gas = input.gas(s.k); else { const seg = Math.floor(car.s / .9); if (seg !== s.seg) { s.seg = seg; const o = G.slots[1 - s.k], gap = human(1 - s.k) ? (car.s / car.track.lanes[car.lane].len - o.car.s / o.car.track.lanes[o.car.lane].len) : 0; s.skill = .85 + Math.random() * .09 - Math.max(-.05, Math.min(.12, gap * .16)) + (Math.random() < .012 ? .2 : 0); } gas = autopilot(car, s.skill); } }
   s.gas = gas; const i0 = car.i;
@@ -88,15 +88,15 @@ function runCar(s, dt, live) {
     if (e === 'lap' && live) lap(s);
   }
   model.pose(car); const K = G.tm.K, n = G.tr.n;
-  if (car.v > .3 && Math.floor(i0 / n * K) !== Math.floor(car.i / n * K) && human(s.k)) buzz(s.k, Math.min(.25, car.v * .06), 8); // giunti tra i pezzi
+  if (car.v > .3 && Math.floor(i0 / n * K) !== Math.floor(car.i / n * K)) { sound.joint(s.k, car.v); if (human(s.k)) buzz(s.k, Math.min(.25, car.v * .06), 8); } // giunti tra i pezzi
   if (human(s.k) && (car.load > .85 || car.tilt > .02)) buzz(s.k, Math.min(1, .3 + car.tilt), 20);
-  if (car.v > 1.5 && Math.random() < dt * (gas > .8 ? 16 : 5)) fx.sparks(carPos(s), 2, velOf(s), .35);
+  if (car.v > 1.5 && Math.random() < dt * (gas > .8 ? 16 : 5)) { fx.sparks(carPos(s), 2, velOf(s), .35); sound.spark(s.k); }
   if (car.slip > .09 && Math.random() < dt * 40) fx.smoke(carPos(s));
   sound.car(s.k, Math.abs(car.v), gas, car.slip, wpos(carPos(s)));
 }
 function lap(s) {
-  if (s.car.lap < 1) { s.t0 = G.time; return; } const t = G.time - s.t0; s.t0 = G.time; s.last = t; if (!s.best || t < s.best) { s.best = t; if (human(s.k) && s.car.lap > 1) sound.tone(1320, .18, .1); } s.laps.push(t);
-  if (s.car.lap >= LAPS && !s.done) { s.done = G.time; if (!G.winner) { G.winner = s; if (G.play) { sound.fanfare(); fx.confetti(new V3(...G.tr.pos.slice(0, 3)).add(new V3(0, .3, 0))); } G.state = 'finish'; G.T = 0; } }
+  if (s.car.lap < 1) { s.t0 = G.time; return; } const t = G.time - s.t0; s.t0 = G.time; s.last = t; if (!s.best || t < s.best) { s.best = t; if (human(s.k) && s.car.lap > 1) sound.best(); } s.laps.push(t);
+  if (s.car.lap >= LAPS && !s.done) { s.done = G.time; if (!G.winner) { G.winner = s; if (G.play) { const p = new V3(...G.tr.pos.slice(0, 3)).add(new V3(0, .3, 0)); sound.finish(human(s.k), wpos(p)); fx.confetti(p); } G.state = 'finish'; G.T = 0; } }
 }
 
 // ---------- comandi ----------
@@ -111,7 +111,7 @@ function pollFlat(dt) {
 }
 function buzz(k, a, ms) { if (renderer.xr.isPresenting) { const h = G.mode === 'duo' ? (k ? ['left'] : ['right']) : (input.xr.left > input.xr.right ? ['left'] : ['right']); for (const s of h) input.src[s]?.gamepad?.hapticActuators?.[0]?.pulse?.(a, ms); } else if (ms > 60 && input.touch) navigator.vibrate?.(ms); }
 function restart() { if (['race', 'finish', 'grid'].includes(G.state)) { G.swap = !G.swap; grid(); } }
-function swapCar(d) { G.car = (G.car + d + GARAGE.length) % GARAGE.length; const s = G.slots[0]; $('carname') && ($('carname').textContent = GARAGE[G.car].name); if (!s || s.st !== 'run') return; const spec = GARAGE[G.car], m = new CarModel(spec); s.model.dispose(); s.model = m; s.spec = spec; s.body.model = m; world.add(m.group); m.pose(s.car); sound.click(wpos(m.group.position)); }
+function swapCar(d) { G.car = (G.car + d + GARAGE.length) % GARAGE.length; const s = G.slots[0]; $('carname') && ($('carname').textContent = GARAGE[G.car].name); if (!s || s.st !== 'run') return; const spec = GARAGE[G.car], m = new CarModel(spec); s.model.dispose(); s.model = m; s.spec = spec; s.body.model = m; world.add(m.group); m.pose(s.car); sound.snap(wpos(m.group.position)); }
 
 // ---------- realtà aumentata ----------
 const grips = {}; for (let i = 0; i < 2; i++) { const g = renderer.xr.getControllerGrip(i); scene.add(g); g.addEventListener('connected', e => { const h = e.data.handedness; if (!e.data.gamepad || e.data.hand) return; g.clear(); const q = grips[h] = new Grip(h === 'left' ? '#1c74d6' : '#d8160f'); g.add(q.group); grips[h].node = g; }); g.addEventListener('disconnected', () => g.clear()); }
@@ -175,20 +175,20 @@ function loop(now, frame) {
   step(dt); placeBoard(dt); if (now - tick > 120) { tick = now; refresh(); }
   for (const [h, g] of Object.entries(grips)) { const s = G.slots[h === 'left' && G.mode === 'duo' ? 1 : 0]; g.set(input.xr[h], s && s.st === 'run' ? s.car.load : 0); }
   if (!xr) flatCam(dt);
-  if (sound.c) { const c = xr ? renderer.xr.getCamera() : camera, l = sound.c.listener, p = new V3().setFromMatrixPosition(c.matrixWorld), f = new V3(0, 0, -1).transformDirection(c.matrixWorld), u = new V3(0, 1, 0).transformDirection(c.matrixWorld); if (l.positionX) { l.positionX.value = p.x; l.positionY.value = p.y; l.positionZ.value = p.z; l.forwardX.value = f.x; l.forwardY.value = f.y; l.forwardZ.value = f.z; l.upX.value = u.x; l.upY.value = u.y; l.upZ.value = u.z; } }
+  if (sound.c) { const c = xr ? renderer.xr.getCamera() : camera, l = sound.c.listener, p = new V3().setFromMatrixPosition(c.matrixWorld), f = new V3(0, 0, -1).transformDirection(c.matrixWorld), u = new V3(0, 1, 0).transformDirection(c.matrixWorld); sound.ear = p; if (l.positionX) { l.positionX.value = p.x; l.positionY.value = p.y; l.positionZ.value = p.z; l.forwardX.value = f.x; l.forwardY.value = f.y; l.forwardZ.value = f.z; l.upX.value = u.x; l.upY.value = u.y; l.upZ.value = u.z; } }
   fx.tick(dt, xr ? 900 : renderer.domElement.height / 2); renderer.render(scene, camera);
 }
 function step(dt) {
   const { tm } = G; if (!tm) return; tm.tick(G.time2 = (G.time2 || 0) + dt);
   if (G.state === 'undo') { G.T -= dt; G.U = (G.U ?? G.T) - dt * 7; tm.time = G.U; return; } G.U = undefined;
   if (G.state === 'build') {
-    tm.time = G.T; while (G.next < tm.K && G.T > tm.pieces[G.next].t + FLY * .72) { const p = new V3(...tm.pieces[G.next].piv); sound.click(wpos(p)); fx.sparks(p, 5, tv.set(0, 0, 0), .5); if (renderer.xr.isPresenting && G.next % 3 === 0) buzz(0, .2, 10); G.next++; }
+    tm.time = G.T; while (G.next < tm.K && G.T > tm.pieces[G.next].t + FLY * .72) { const p = new V3(...tm.pieces[G.next].piv); sound.snap(wpos(p)); fx.sparks(p, 5, tv.set(0, 0, 0), .5); if (renderer.xr.isPresenting && G.next % 3 === 0) buzz(0, .2, 10); G.next++; }
     if (G.T > SPREAD + FLY + .1) { G.cones.visible = true; grid(); }
   } else if (G.state === 'grid') {
-    const k = Math.min(5, Math.floor((G.T - .6) / .7) + 1); if (k > G.lit) { G.lit = k; tm.setLights(k); if (G.play) sound.tone(440, .16, .12, 'square'); }
-    if (G.T > G.go) { tm.setLights(5, '#1dff5a'); if (G.play) { sound.tone(880, .5, .14, 'square'); buzz(0, .7, 120); if (G.mode === 'duo') buzz(1, .7, 120); } G.state = 'race'; G.time = 0; G.T = 0; }
+    const k = Math.min(5, Math.floor((G.T - .6) / .7) + 1); if (k > G.lit) { G.lit = k; tm.setLights(k); if (G.play) sound.beep(520, .18); }
+    if (G.T > G.go) { tm.setLights(5, '#1dff5a'); if (G.play) { sound.beep(1040, .6); buzz(0, .7, 120); if (G.mode === 'duo') buzz(1, .7, 120); } G.state = 'race'; G.time = 0; G.T = 0; }
   } else if (G.state === 'race' && G.T > 1.5) tm.setLights(0); else if (G.state === 'finish' && !G.play && G.T > 4) return newTrack();
-  if (G.slots.length) { const live = G.state === 'race' || G.state === 'finish'; for (const s of G.slots) runCar(s, dt, live); G.phys.step(dt, (c, i, p) => { const v = new V3(p.x, p.y, p.z); fx.sparks(v, 4 + i * 18, c.lv, .8); sound.crash(i, wpos(v)); const s = G.slots.find(s => s.body === c); if (s && human(s.k)) buzz(s.k, .3 + i * .6, 50); }); }
+  if (G.slots.length) { const live = G.state === 'race' || G.state === 'finish'; for (const s of G.slots) runCar(s, dt, live); G.phys.step(dt, (c, i, p) => { const v = new V3(p.x, p.y, p.z); fx.sparks(v, 4 + i * 18, c.lv, .8); sound.hit(i, wpos(v)); const s = G.slots.find(s => s.body === c); if (s && !s.tum && i > .25) { s.tum = 1; sound.tumble(wpos(v)); } if (s && human(s.k)) buzz(s.k, .3 + i * .6, 50); }); }
 }
 const cp = new V3(), ct = new V3();
 function flatCam(dt) {
@@ -204,6 +204,6 @@ $('new').onclick = () => newTrack(); $('again').onclick = restart; $('cam').oncl
 $('prev').onclick = () => swapCar(-1); $('nextc').onclick = () => swapCar(1); $('carname').textContent = GARAGE[0].name;
 const pad = $('gas'), mv = e => { const r = pad.getBoundingClientRect(); input.touch = Math.max(0, Math.min(1, (r.bottom - 12 - e.clientY) / (r.height - 24))); }; pad.onpointerdown = e => { pad.setPointerCapture(e.pointerId); mv(e); }; pad.onpointermove = e => { if (pad.hasPointerCapture(e.pointerId)) mv(e); }; pad.onpointerup = pad.onpointercancel = () => input.touch = 0; pad.oncontextmenu = e => e.preventDefault();
 navigator.xr?.isSessionSupported('immersive-ar').then(ok => { if (ok) { $('ar').hidden = false; $('hint').textContent = 'Stai in piedi al centro della stanza, controller in mano.'; $('flat').classList.add('second'); } }).catch(() => {});
-G.step = step; G.stopLoop = () => renderer.setAnimationLoop(null); G.newTrack = newTrack; G.swapCar = swapCar; G.restart = restart; G.camMode = camMode; G.input = input; G.resize = resize;
+G.step = step; G.stopLoop = () => renderer.setAnimationLoop(null); G.newTrack = newTrack; G.swapCar = swapCar; G.restart = restart; G.camMode = camMode; G.input = input; G.sound = sound; G.resize = resize;
 resize(); setRoom(demo.room); renderer.setAnimationLoop(loop);
 Promise.all([loadCars(), initPhysics()]).then(() => { document.body.classList.add('ready'); newTrack(+new URLSearchParams(location.search).get('seed') || undefined); }).catch(e => { $('hint').textContent = 'Caricamento non riuscito: ' + e.message; });
