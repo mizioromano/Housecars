@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
-"""Prepara i suoni in assets/audio. Uso: python3 tools/audio.py <pacchetto game-sound-effects> <pacchetto @fastmotion/sfx>
-Registrazioni CC0 (Kenney, OpenGameArt, Freesound, SFX Kit di Wyzowl) + un motorino elettrico a spazzole modellato per ordini."""
+"""Prepara i suoni in assets/audio. Uso: python3 tools/audio.py <pacchetto game-sound-effects> <pacchetto @fastmotion/sfx> <CC0-Public-Domain-Sounds>
+Registrazioni CC0 (Kenney, OpenGameArt, Freesound, SFX Kit di Wyzowl, Benjamin Burnes). Nessun suono è sintetizzato: solo taglio, livelli e montaggio."""
 import subprocess, sys, wave
 from pathlib import Path
 import numpy as np
 SR = 44100; out = Path(__file__).resolve().parent.parent / 'assets/audio'; out.mkdir(parents=True, exist_ok=True)
 G = Path(sys.argv[1]) / 'package/public/sounds'; F = Path(sys.argv[2]) / 'package/sounds'; rng = np.random.default_rng(32)
+P = Path(sys.argv[3]); K = P / 'Micro Pack - Kitchen Knives'; J = P / 'bb - Japanese Pull Saw (Oct 2021)'; M = P / 'bb - Smol Mechanisms (May 2021)'
 
 def load(p): return np.frombuffer(subprocess.run(['ffmpeg', '-v', 'error', '-i', str(p), '-ac', '1', '-ar', str(SR), '-f', 'f32le', '-'], capture_output=True, check=True).stdout, np.float32).astype(float)
 def save(name, x, peak=.7):
@@ -16,32 +17,54 @@ def shot(name, p, long=False, rate=1, maxs=None, fade=.02):
     x = load(p); i = np.argmax(np.abs(x) > np.abs(x).max() * .04); x = x[max(0, i - 40):]
     if maxs: x = x[:int(maxs * SR)]
     n = min(len(x), int(fade * SR)); x[-n:] *= np.linspace(1, 0, n); save(name, x); long and mp3(name)
-def smooth(a, k): return np.convolve(np.pad(a, k, 'edge'), np.hanning(2 * k + 1) / np.hanning(2 * k + 1).sum(), 'valid')
-def texture(x, secs, k=6):
-    """Rumore continuo e perfettamente ciclico con lo spettro medio di una registrazione vera."""
-    N = 2048; h = np.hanning(N); S = np.median([np.abs(np.fft.rfft(x[i:i + N] * h)) for i in range(0, len(x) - N, 256)], 0); n = int(secs * SR)
-    m = np.interp(np.fft.rfftfreq(n, 1 / SR), np.fft.rfftfreq(N, 1 / SR), smooth(S, k)); return np.fft.irfft(m * np.exp(2j * np.pi * rng.random(len(m))), n)
-def wander(n, amt, fmax, secs):
-    """Oscillazione lenta casuale, periodica sulla lunghezza del ciclo."""
-    k = np.arange(1, max(2, int(fmax * secs)) + 1); t = np.arange(n) / n; a = rng.normal(size=(len(k), 2)) / np.sqrt(len(k)); return amt * (np.cos(2 * np.pi * np.outer(t, k)) @ a[:, 0] + np.sin(2 * np.pi * np.outer(t, k)) @ a[:, 1])
 
-# --- Motorino: 3 poli (6 commutazioni al giro), pignone 9 denti, corona 27. Riferimento 120 giri/s = 2 m/s.
-SECS, ROT = 3, 120; n = SECS * SR; t = np.arange(n) / SR
-turn = 2 * np.pi * ROT * t + wander(n, .22, 9, SECS) # la rotazione non è mai perfetta
-# spettro del rumore di spazzole e ingranaggi preso da un trapano vero (stesso tipo di motore)
-drill = load(G / 'opengameart/drill-1.mp3'); drill = drill[int(.1 * SR):int(.75 * SR)]
-orders = {1: .30, 2: .16, 3: .34, 4: .10, 5: .08, 6: 1.0, 7: .12, 8: .10, 9: .62, 10: .10, 12: .55, 15: .16, 18: .42, 21: .08, 24: .24, 27: .20, 30: .13, 36: .12, 42: .07, 48: .05, 54: .04}
-x = np.zeros(n)
-for o, a in orders.items(): x += a * (1 + wander(n, .30, 14, SECS)) * np.sin(o * turn + rng.random() * 6.28 + wander(n, .5, 5, SECS))
-x += .30 * np.sin(9 * turn + .8 * np.sin(turn / 3)) # la corona, leggermente ovale, fa ondeggiare l'ingranaggio
-nb = texture(drill, SECS); nb /= nb.std(); arc = (.35 + .65 * np.maximum(0, np.sin(6 * turn)) ** 3) * (1 + .5 * np.sin(turn)) # strisciare delle spazzole a ogni commutazione
-x = np.tanh(x * .42) + nb * arc * .16; save('motore', x, .8)
-# --- Rotolamento: plastica su plastica
-r = texture(load(F / 'foley/foley-plastic-slide.flac'), SECS, 3); r *= 1 + np.clip(wander(n, .35, 60, SECS), -.8, 1.5); save('rotola', r)
-sk = load(G / 'freesound/tire_skid-4.mp3'); L = int(1.6 * SR); f = int(.25 * SR); a = int(1.5 * SR); seg = sk[a:a + L + f].copy(); w = np.linspace(0, 1, f); seg[:f] = seg[:f] * np.sqrt(w) + seg[L:L + f] * np.sqrt(1 - w); save('gomme', seg[:L])
+# --- Ferro che striscia: spezzoni veri di lame e metallo, pareggiati di livello e ricuciti in un ciclo.
+def level(x, w=.05, top=5):
+    """Pareggia il volume nel tempo senza toccare il timbro."""
+    n = int(w * SR); k = np.hanning(n) / np.hanning(n).sum(); e = np.sqrt(np.convolve(x * x, k, 'same')); ref = np.quantile(e, .8); return x * np.clip(ref / (e + 1e-6), .3, top), e
+def chunks(p, lo=.12, cut=140):
+    x = load(p); X = np.fft.rfft(x); f = np.fft.rfftfreq(len(x), 1 / SR); x = np.fft.irfft(X * np.clip(f / cut - .5, 0, 1), len(x)); y, e = level(x); on = e > e.max() * lo; out_ = []; i = 0
+    while i < len(x):
+        if on[i]:
+            j = i
+            while j < len(x) and on[j]: j += 1
+            if j - i > .16 * SR: c = y[i:j]; out_.append(c / c.std())
+            i = j
+        else: i += 1
+    return out_
+def quilt(pool, secs, seg=(.3, .8), fade=.16):
+    """Accosta spezzoni a caso con dissolvenze incrociate; la fine si richiude sull'inizio."""
+    n = int(secs * SR); f = int(fade * SR); y = np.zeros(n); i = 0; last = -1
+    while i < n:
+        k = rng.integers(len(pool));
+        if k == last and len(pool) > 1: continue
+        last = k; c = pool[k]; m = min(len(c), int(rng.uniform(*seg) * SR)); 
+        if n - i < m * 1.5: m = min(len(c), n - i + f)
+        o = rng.integers(len(c) - m + 1); c = c[o:o + m].copy(); q = min(f, m // 2); w = np.sin(np.linspace(0, np.pi / 2, q)); c[:q] *= w; c[-q:] *= w[::-1]
+        np.add.at(y, (np.arange(m) + i) % n, c); i += m - q
+    return y
+def gather(root, names, **k): return [c for a in names for c in chunks(root / a, **k)]
+soft = gather(K, ['Big Knife - Unsheath 2.wav', 'Big Knife - Sheath 1.wav', 'Small Knife - Sheath 1.wav', 'Small Knife - Scrape 2.wav', 'Big Knife - Unsheath 1.wav', 'Big Knife - Scrape 3.wav', 'Big Knife - Scrape 9.wav']) + gather(J, ['Scrape 01.wav', 'Scrape 02.wav'])
+hard = gather(K, [f'Serrated Knife - Scrape {i}.wav' for i in (1, 2, 4)] + ['Big Knife - Scrape 2.wav', 'Big Knife - Scrape 8.wav'])
+print('spezzoni di ferro:', len(soft), len(hard), 'secondi', round(sum(map(len, soft)) / SR, 1), round(sum(map(len, hard)) / SR, 1))
+dense = lambda pool, secs, k: sum(quilt(pool, secs) for _ in range(k)) / np.sqrt(k) # due contatti insieme, come le due trecce
+save('ferro', np.tanh(dense(soft, 5, 2) * .3)); save('stridio', np.tanh(dense(hard, 4, 2) * .3))
 
+# --- Ingranaggio: scatti veri di un cricchetto, uno per dente (30 denti al secondo a velocità 1)
+def clicks(p, w=.045):
+    x = load(p); e = np.convolve(np.abs(x), np.ones(88) / 88, 'same'); th = e.max() * .22; r = []; i = 0
+    while i < len(x):
+        if e[i] > th: a = max(0, i - 130); c = x[a:a + int(w * SR)].copy(); c[-600:] *= np.linspace(1, 0, min(600, len(c))) if len(c) >= 600 else 1; r.append(c / np.abs(c).max()); i += int(.035 * SR)
+        else: i += 1
+    return r
+teeth = [c for i in (2, 3, 4, 5) for c in clicks(M / f'Ratchet Muted {i}.wav')] + [c for i in (1, 2, 5) for c in clicks(M / f'Cable Coiler {i}.wav')]
+teeth = [c for c in teeth if len(c) > 1200]; print('scatti di ingranaggio:', len(teeth)); TEETH = 15; order = rng.permutation(len(teeth))[:TEETH]; n = 4 * SR; y = np.zeros(n)
+for k in range(120): # 15 denti che si ripetono: si sente la ruota girare
+    c = teeth[order[k % len(order)]] * (.75 + .25 * np.sin(2 * np.pi * k / TEETH)) * rng.uniform(.85, 1.1); at = int((k / 30 + rng.normal(0, .0012)) * SR); np.add.at(y, (np.arange(len(c)) + at) % n, c)
+save('ingranaggio', y)
 for i in range(1, 4): shot(f'dadi{i}', G / f'casino-audio/dice-throw-{i}.mp3'); shot(f'plastica{i}', G / f'casino-audio/chips-collide-{i}.mp3'); shot(f'legno{i}', G / f'impact-sounds/impactWood_light_00{i - 1}.mp3'); shot(f'colpo{i}', G / f'impact-sounds/impactGeneric_light_00{i - 1}.mp3'); shot(f'asse{i}', G / f'impact-sounds/impactPlank_medium_00{i - 1}.mp3', maxs=.45, fade=.2)
 for i, k in enumerate(['snap-firm', 'snap-medium', 'clip-firm', 'clip-medium', 'latch-firm']): shot(f'incastro{i + 1}', F / f'interface/click-{k}.flac')
 for i, k in enumerate(['firm', 'medium', 'soft']): shot(f'giunto{i + 1}', F / f'interface/click-rocker-{k}.flac')
-shot('crepita', G / 'opengameart/electric-1.mp3', maxs=1.2); mp3('crepita')
+for i in (1, 2, 3): shot(f'semaforo{i}', M / f'Click Button {i}.wav')
+shot('via', G / 'opengameart/bell-1.mp3', True, maxs=1.6, fade=.6)
 shot('petardo', F / 'celebration/celebration-popper.flac', True); shot('applausi', F / 'celebration/celebration-applause-big.flac', True); shot('folla', G / 'opengameart/crowd-1.mp3', True, maxs=5, fade=2)

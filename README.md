@@ -22,5 +22,5 @@ Prove del generatore e della fisica: `npm test`. `tools/car.mjs` riduce il model
 
 ## Crediti
 - GT: "Car Concept" di Eric Chadwick / DGG e Unity Fan, dai glTF Sample Assets di Khronos, CC BY 4.0, https://creativecommons.org/licenses/by/4.0/ (semplificata, loghi rimossi, colori cambiati)
-- Suoni registrati, tutti CC0: Kenney (kenney.nl), OpenGameArt e Freesound tramite `game-sound-effects`, SFX Kit di Wyzowl tramite `@fastmotion/sfx`. Il motore elettrico è generato da `tools/audio.py`
+- Suoni registrati, tutti CC0: Kenney (kenney.nl), OpenGameArt e Freesound tramite `game-sound-effects`, SFX Kit di Wyzowl tramite `@fastmotion/sfx`, Benjamin Burnes (abstractionmusic.com) per ferro e ingranaggio. Montaggio in `tools/audio.py`, nessun suono sintetico
 - three.js (MIT), Rapier (Apache 2.0): testi in `licenze/`

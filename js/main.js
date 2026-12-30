@@ -8,7 +8,7 @@ import { CarModel, GARAGE, loadCars } from './cars.js';
 import { Crash, conePlaces, initPhysics } from './crash.js';
 import { defaultRoom, roomFromPlanes, roomProxies, demoRoom } from './room.js';
 import { FX } from './fx.js';
-import { Sound } from './audio.js?v=2';
+import { Sound } from './audio.js?v=3';
 import { Board, Grip, fmt } from './hud.js';
 
 const $ = id => document.getElementById(id), LAPS = 10, H = 1 / 240, V3 = THREE.Vector3;
@@ -90,7 +90,7 @@ function runCar(s, dt, live) {
   model.pose(car); const K = G.tm.K, n = G.tr.n;
   if (car.v > .3 && Math.floor(i0 / n * K) !== Math.floor(car.i / n * K)) { sound.joint(s.k, car.v); if (human(s.k)) buzz(s.k, Math.min(.25, car.v * .06), 8); } // giunti tra i pezzi
   if (human(s.k) && (car.load > .85 || car.tilt > .02)) buzz(s.k, Math.min(1, .3 + car.tilt), 20);
-  if (car.v > 1.5 && Math.random() < dt * (gas > .8 ? 16 : 5)) { fx.sparks(carPos(s), 2, velOf(s), .35); sound.spark(s.k); }
+  if (car.v > 1.5 && Math.random() < dt * (gas > .8 ? 16 : 5)) { fx.sparks(carPos(s), 2, velOf(s), .35); }
   if (car.slip > .09 && Math.random() < dt * 40) fx.smoke(carPos(s));
   sound.car(s.k, Math.abs(car.v), gas, car.slip, wpos(carPos(s)));
 }
@@ -185,8 +185,8 @@ function step(dt) {
     tm.time = G.T; while (G.next < tm.K && G.T > tm.pieces[G.next].t + FLY * .72) { const p = new V3(...tm.pieces[G.next].piv); sound.snap(wpos(p)); fx.sparks(p, 5, tv.set(0, 0, 0), .5); if (renderer.xr.isPresenting && G.next % 3 === 0) buzz(0, .2, 10); G.next++; }
     if (G.T > SPREAD + FLY + .1) { G.cones.visible = true; grid(); }
   } else if (G.state === 'grid') {
-    const k = Math.min(5, Math.floor((G.T - .6) / .7) + 1); if (k > G.lit) { G.lit = k; tm.setLights(k); if (G.play) sound.beep(520, .18); }
-    if (G.T > G.go) { tm.setLights(5, '#1dff5a'); if (G.play) { sound.beep(1040, .6); buzz(0, .7, 120); if (G.mode === 'duo') buzz(1, .7, 120); } G.state = 'race'; G.time = 0; G.T = 0; }
+    const k = Math.min(5, Math.floor((G.T - .6) / .7) + 1); if (k > G.lit) { G.lit = k; tm.setLights(k); if (G.play) sound.light(); }
+    if (G.T > G.go) { tm.setLights(5, '#1dff5a'); if (G.play) { sound.go(); buzz(0, .7, 120); if (G.mode === 'duo') buzz(1, .7, 120); } G.state = 'race'; G.time = 0; G.T = 0; }
   } else if (G.state === 'race' && G.T > 1.5) tm.setLights(0); else if (G.state === 'finish' && !G.play && G.T > 4) return newTrack();
   if (G.slots.length) { const live = G.state === 'race' || G.state === 'finish'; for (const s of G.slots) runCar(s, dt, live); G.phys.step(dt, (c, i, p) => { const v = new V3(p.x, p.y, p.z); fx.sparks(v, 4 + i * 18, c.lv, .8); sound.hit(i, wpos(v)); const s = G.slots.find(s => s.body === c); if (s && !s.tum && i > .25) { s.tum = 1; sound.tumble(wpos(v)); } if (s && human(s.k)) buzz(s.k, .3 + i * .6, 50); }); }
 }
