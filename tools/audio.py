@@ -58,7 +58,7 @@ def clicks(p, w=.045):
         else: i += 1
     return r
 teeth = [c for i in (2, 3, 4, 5) for c in clicks(M / f'Ratchet Muted {i}.wav')] + [c for i in (1, 2, 5) for c in clicks(M / f'Cable Coiler {i}.wav')]
-teeth = [c for c in teeth if len(c) > 1200]; print('scatti di ingranaggio:', len(teeth)); n = 4 * SR; y = np.zeros(n); RATE = 420
+teeth = [c for c in teeth if len(c) > 1200]; print('scatti di ingranaggio:', len(teeth)); n = 4 * SR; y = np.zeros(n); RATE = 1100
 for k in range(4 * RATE): # così fitti e irregolari che gli scatti si fondono: ingranaggio che gira, niente ticchettio
     c = teeth[rng.integers(len(teeth))]; c = c / c.std() * rng.uniform(.7, 1); at = int((k + rng.uniform(-.5, .5)) / RATE * SR); np.add.at(y, (np.arange(len(c)) + at) % n, c)
 y = np.tile(y, 3); y, _ = level(y, .02, 2); y = y[n:2 * n]

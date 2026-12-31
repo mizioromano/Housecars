@@ -8,7 +8,7 @@ import { CarModel, GARAGE, loadCars } from './cars.js';
 import { Crash, conePlaces, initPhysics } from './crash.js';
 import { defaultRoom, roomFromPlanes, roomProxies, demoRoom } from './room.js';
 import { FX } from './fx.js';
-import { Sound } from './audio.js?v=4';
+import { Sound } from './audio.js?v=5';
 import { Board, Grip, fmt } from './hud.js';
 
 const $ = id => document.getElementById(id), LAPS = 10, H = 1 / 240, V3 = THREE.Vector3;
@@ -175,7 +175,7 @@ function loop(now, frame) {
   step(dt); placeBoard(dt); if (now - tick > 120) { tick = now; refresh(); }
   for (const [h, g] of Object.entries(grips)) { const s = G.slots[h === 'left' && G.mode === 'duo' ? 1 : 0]; g.set(input.xr[h], s && s.st === 'run' ? s.car.load : 0); }
   if (!xr) flatCam(dt);
-  if (sound.c) { const c = xr ? renderer.xr.getCamera() : camera, l = sound.c.listener, p = new V3().setFromMatrixPosition(c.matrixWorld), f = new V3(0, 0, -1).transformDirection(c.matrixWorld), u = new V3(0, 1, 0).transformDirection(c.matrixWorld); sound.ear = p; if (l.positionX) { l.positionX.value = p.x; l.positionY.value = p.y; l.positionZ.value = p.z; l.forwardX.value = f.x; l.forwardY.value = f.y; l.forwardZ.value = f.z; l.upX.value = u.x; l.upY.value = u.y; l.upZ.value = u.z; } }
+  if (sound.c) { const c = xr ? renderer.xr.getCamera() : camera, l = sound.c.listener, p = new V3().setFromMatrixPosition(c.matrixWorld), f = new V3(0, 0, -1).transformDirection(c.matrixWorld), u = new V3(0, 1, 0).transformDirection(c.matrixWorld); sound.ear = p; sound.right = new V3().crossVectors(f, u); if (l.positionX) { l.positionX.value = p.x; l.positionY.value = p.y; l.positionZ.value = p.z; l.forwardX.value = f.x; l.forwardY.value = f.y; l.forwardZ.value = f.z; l.upX.value = u.x; l.upY.value = u.y; l.upZ.value = u.z; } }
   fx.tick(dt, xr ? 900 : renderer.domElement.height / 2); renderer.render(scene, camera);
 }
 function step(dt) {
@@ -204,6 +204,10 @@ $('new').onclick = () => newTrack(); $('again').onclick = restart; $('cam').oncl
 $('prev').onclick = () => swapCar(-1); $('nextc').onclick = () => swapCar(1); $('carname').textContent = GARAGE[0].name;
 const pad = $('gas'), mv = e => { const r = pad.getBoundingClientRect(); input.touch = Math.max(0, Math.min(1, (r.bottom - 12 - e.clientY) / (r.height - 24))); }; pad.onpointerdown = e => { pad.setPointerCapture(e.pointerId); mv(e); }; pad.onpointermove = e => { if (pad.hasPointerCapture(e.pointerId)) mv(e); }; pad.onpointerup = pad.onpointercancel = () => input.touch = 0; pad.oncontextmenu = e => e.preventDefault();
 navigator.xr?.isSessionSupported('immersive-ar').then(ok => { if (ok) { $('ar').hidden = false; $('hint').textContent = 'Stai in piedi al centro della stanza, controller in mano.'; $('flat').classList.add('second'); } }).catch(() => {});
-G.step = step; G.stopLoop = () => renderer.setAnimationLoop(null); G.newTrack = newTrack; G.swapCar = swapCar; G.restart = restart; G.camMode = camMode; G.input = input; G.sound = sound; G.resize = resize;
+G.step = step; G.stopLoop = () => renderer.setAnimationLoop(null); const saved = (() => { try { return JSON.parse(localStorage.suoni || '{}'); } catch { return {}; } })(); // interruttori dei suoni
+for (const b of document.querySelectorAll('#suoni input')) { b.checked = saved[b.name] !== 0; sound.on[b.name] = +b.checked; b.onchange = () => { sound.on[b.name] = +b.checked; try { localStorage.suoni = JSON.stringify(sound.on); } catch { /* senza memoria */ } }; }
+const VER = 5; $('ver').textContent = 'Versione ' + VER; // se il browser ha in memoria una versione vecchia, passa da solo alla nuova
+fetch('version.json', { cache: 'no-store' }).then(r => r.json()).then(v => { if (v.v > VER && !location.search.includes('agg=' + v.v)) location.replace('?agg=' + v.v); }).catch(() => {});
+G.newTrack = newTrack; G.swapCar = swapCar; G.restart = restart; G.camMode = camMode; G.input = input; G.sound = sound; G.resize = resize;
 resize(); setRoom(demo.room); renderer.setAnimationLoop(loop);
 Promise.all([loadCars(), initPhysics()]).then(() => { document.body.classList.add('ready'); newTrack(+new URLSearchParams(location.search).get('seed') || undefined); }).catch(e => { $('hint').textContent = 'Caricamento non riuscito: ' + e.message; });
