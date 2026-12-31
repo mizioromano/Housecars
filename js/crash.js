@@ -2,7 +2,8 @@
 // pista, pavimento, mobili e pareti veri della stanza, e travolge i birilli.
 import * as THREE from 'three';
 import RAPIER from '../vendor/rapier.js';
-import { W, DECK, LANE } from './track.js';
+import { W, DECK, LANE } from './track.js?v=6';
+import { openWalls } from './geom.js?v=6';
 export const initPhysics = () => RAPIER.init();
 const STEP = 1 / 100;
 
@@ -10,9 +11,8 @@ export class Crash {
   constructor(track, room) {
     const w = this.w = new RAPIER.World({ x: 0, y: -9.81, z: 0 }); w.timestep = STEP; w.lengthUnit = .1; this.acc = 0; this.cars = []; this.cones = [];
     const fix = (d, f = .6, r = .3) => w.createCollider(d.setFriction(f).setRestitution(r));
-    const c = room.poly.reduce((a, p) => [a[0] + p[0] / room.poly.length, a[1] + p[1] / room.poly.length], [0, 0]);
-    fix(RAPIER.ColliderDesc.cuboid(8, .1, 8).setTranslation(c[0], -.1, c[1]));
-    room.poly.forEach((a, i) => { const b = room.poly[(i + 1) % room.poly.length], l = Math.hypot(b[0] - a[0], b[1] - a[1]), h = Math.atan2(b[1] - a[1], b[0] - a[0]); if (l > .05) fix(RAPIER.ColliderDesc.cuboid(l / 2, 1.5, .02).setTranslation((a[0] + b[0]) / 2, 1.5, (a[1] + b[1]) / 2).setRotation({ x: 0, y: Math.sin(-h / 2), z: 0, w: Math.cos(h / 2) })); });
+    fix(RAPIER.ColliderDesc.cuboid(40, .1, 40).setTranslation(0, -.1, 0));
+    for (const [ax, az, bx, bz] of openWalls([...room.walls, ...room.polys.flatMap(p => p.map((a, i) => [...a, ...p[(i + 1) % p.length]]))], room.polys.length > 1 || room.walls.length ? room.doors : [])) { const l = Math.hypot(bx - ax, bz - az), h = Math.atan2(bz - az, bx - ax); if (l > .05) fix(RAPIER.ColliderDesc.cuboid(l / 2, 1.5, .02).setTranslation((ax + bx) / 2, 1.5, (az + bz) / 2).setRotation({ x: 0, y: Math.sin(-h / 2), z: 0, w: Math.cos(h / 2) })); }
     for (const o of room.obstacles) { const y0 = o.slab ? o.top - .04 : 0, pts = []; for (const [x, z] of o.poly) pts.push(x, y0, z, x, o.top, z); const d = RAPIER.ColliderDesc.convexHull(new Float32Array(pts)); if (d) fix(d); }
     for (const m of room.meshes || []) try { fix(RAPIER.ColliderDesc.trimesh(m.v, m.i)); } catch { /* mesh non valida */ }
     const { n, pos, R, U } = track, v = [], ix = [];

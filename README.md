@@ -4,21 +4,29 @@ Gioca: https://mizioromano.github.io/Housecars/
 
 Web app WebXR per Meta Quest 3. Nessuna compilazione: basta servire questa cartella in HTTPS.
 
+Le regole decise per il gioco sono in [DIRETTIVE.md](DIRETTIVE.md).
+
+## Come comincia
+1. Scegli la difficoltà del rivale (Facile, Media, Difficile) ed entra in AR.
+2. Il gioco legge la casa che il Quest conosce già. Se non ne conosce nessuna, apre da solo la scansione del visore. Per far passare la pista in più stanze, ogni stanza va scansionata nelle impostazioni del Quest; se una manca all'appello, entraci e premi X.
+3. Raggiungi il cerchio giallo a terra, il posto pilota: la gara parte da sola.
+
 ## Comandi sul Quest
 - Grilletto: gas (analogico)
 - A: riparti, a corsie invertite. B: nuova pista
-- Y: uno o due giocatori (un controller a testa). X: scansiona la stanza, se non è stata rilevata
-- Stick a destra o sinistra: cambia auto
-- Impugnatura tenuta premuta: sposta la pista; con lo stick su o giù la ridimensiona
+- X: rileggi la casa. Y: uno o due giocatori (un controller a testa)
+- Stick a destra o sinistra: cambia auto. Stick su o giù, prima della gara: difficoltà
+- Impugnatura tenuta premuta: sposta la pista a mano; con lo stick su o giù la ridimensiona
 
-Sullo schermo: cursore GAS, barra spaziatrice o grilletto destro di un gamepad.
+Sullo schermo: cursore GAS, barra spaziatrice o grilletto destro di un gamepad. Il tasto Visuale passa per il posto pilota.
 
 ## File
-- `js/track.js` generatore casuale; `js/slotcar.js` fisica nello slot (qui stanno i valori da regolare, oggetto `CAR`)
+- `js/track.js` generatore casuale; `js/slotcar.js` fisica nello slot (qui stanno i valori da regolare: `CAR` per l'auto, `LEVELS` per il rivale)
 - `js/crash.js` incidenti (Rapier); `js/trackmesh.js` grafica della pista; `js/cars.js` auto
-- `js/room.js` lettura della stanza; `js/main.js` gara, comandi, sessione AR
+- `js/space.js` spazio libero, porte e posto pilota; `js/spot.js` cerchio a terra e freccia sull'auto
+- `js/room.js` lettura della casa; `js/main.js` gara, comandi, sessione AR
 
-Prove del generatore e della fisica: `npm test`. `tools/car.mjs` riduce il modello della GT.
+Prove del generatore e della fisica: `npm test`. A ogni modifica: `node tools/versione.mjs N`. `tools/car.mjs` riduce il modello della GT.
 
 ## Crediti
 - GT: "Car Concept" di Eric Chadwick / DGG e Unity Fan, dai glTF Sample Assets di Khronos, CC BY 4.0, https://creativecommons.org/licenses/by/4.0/ (semplificata, loghi rimossi, colori cambiati)

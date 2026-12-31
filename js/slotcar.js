@@ -32,7 +32,7 @@ export class SlotCar {
   constructor(track, lane) { this.setTrack(track, lane); }
   setTrack(track, lane) { this.track = track; this.lane = lane; this.reset(); }
   reset(s = -.12) {
-    Object.assign(this, { s, v: 0, tilt: 0, tiltV: 0, side: 1, yaw: 0, yawV: 0, load: 0, nrm: G, lat: 0, trigger: 0, acc: 0, crashed: null, lap: s < 0 ? -1 : 0, slip: 0 });
+    Object.assign(this, { s, v: 0, tilt: 0, tiltV: 0, side: 1, yaw: 0, yawV: 0, load: 0, nrm: G, lat: 0, trigger: 0, acc: 0, crashed: null, lap: s < 0 ? -1 : 0, slip: 0, stall: 0 });
     this.locate();
   }
   locate() {
@@ -63,6 +63,7 @@ export class SlotCar {
     const fr = C.roll * dt; this.v += a * dt; this.v = Math.abs(this.v) < fr ? 0 : this.v - Math.sign(this.v) * fr;
     this.acc += ((this.v - v0) / dt - this.acc) * Math.min(1, dt * 14);
     this.s += this.v * dt; this.locate();
+    if (Math.abs(this.v) < .06 && l.T[i * 3 + 1] ** 2 > .2) { if ((this.stall += dt) > .4) { this.crashed = 'drop'; return 'crash'; } } else this.stall = 0; // fermo sulla parete del giro della morte: cade
     if (this.tilt > C.crash) { this.crashed = 'roll'; return 'crash'; }
     if (F.nrm < 0) { this.crashed = F.up < .3 ? 'drop' : 'fly'; return 'crash'; }
     const lap = Math.floor(this.s / l.len); if (lap > this.lap) { this.lap = lap; return 'lap'; }
@@ -84,6 +85,28 @@ export class SlotCar {
 export function autopilot(car, skill) {
   const l = car.track.lanes[car.lane], n = car.track.n, look = Math.round(car.v * .07 / car.track.ds), v = l.vRef[(car.i + look) % n] * skill;
   return Math.max(0, Math.min(1, v / CAR.vMax + (v - car.v) * 1.6 + .06));
+}
+/** Livelli del rivale. skill: quanto si avvicina al limite; giri: ogni quanti giri, in media, sbaglia e vola fuori; attesa: quanto aspetta chi è indietro. */
+export const LEVELS = [
+  { name: 'Facile', skill: .72, var: .07, giri: 1.5, esita: 1.2, attesa: .2 },
+  { name: 'Media', skill: .81, var: .06, giri: 4, esita: .5, attesa: .08 },
+  { name: 'Difficile', skill: .92, var: .03, giri: 10, esita: .12, attesa: 0 },
+];
+const loopAhead = c => { const t = c.track; for (let k = 0; k < 1.4 / t.ds; k += 3) if (t.loop[(c.i + k) % t.n]) return true; return false; };
+/** Il rivale: guida bene quanto dice il livello, ogni tanto esita e ogni tanto non molla il gas prima della curva. */
+export class Rival {
+  constructor(level) { this.level = level; this.skill = level.skill; this.seg = null; this.oops = this.lift = 0; }
+  /** gap: vantaggio sul giocatore, in giri. */
+  gas(car, dt, gap = 0, rnd = Math.random) {
+    const L = this.level, len = car.track.lanes[car.lane].len, seg = Math.floor(car.s / .5);
+    if (seg !== this.seg) {
+      this.seg = seg; this.skill = L.skill + (rnd() - .5) * L.var - Math.max(0, Math.min(.12, gap * L.attesa)); const p = .5 / len;
+      if (car.lap >= 0 && !this.oops && rnd() < p / L.giri) this.oops = 4; else if (rnd() < p * L.esita && !loopAhead(car)) this.lift = .25 + rnd() * .5;
+    }
+    if (this.oops > 0) { this.oops = Math.max(0, this.oops - dt); return 1; } // errore: gas a fondo finché non esce (o gli va bene)
+    if (this.lift > 0) { this.lift -= dt; return .12; }
+    return autopilot(car, this.skill);
+  }
 }
 /** Un giro simulato: la pista deve essere percorribile su entrambe le corsie. */
 export function validate(track) {

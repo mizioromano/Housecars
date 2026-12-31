@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <title>Pista! Slot car in realtà aumentata</title>
-<meta name="description" content="Una pista elettrica che si costruisce da sola nella tua stanza. Per Meta Quest 3.">
-<meta name="claude:search" content="Gioco di slot car, pista elettrica giocattolo in 3D: una pista casuale con giri della morte, paraboliche ed elicoidali si monta in salotto e si corre dosando il gas. Si prova sullo schermo o in realtà aumentata su Quest 3.">
+<meta name="description" content="Una pista elettrica che si costruisce da sola in tutta la casa. Per Meta Quest 3.">
+<meta name="claude:search" content="Gioco di slot car, pista elettrica giocattolo in 3D: una pista casuale con giri della morte, paraboliche ed elicoidali si monta in casa, passa dalle porte e gira attorno ai mobili e si corre dosando il gas. Si prova sullo schermo o in realtà aumentata su Quest 3.">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#d8160f">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23d8160f'/%3E%3Cpath d='M5 21l3-6 6-3h7l6 5v4z' fill='%23ffd400'/%3E%3Ccircle cx='11' cy='21' r='3.4'/%3E%3Ccircle cx='23' cy='21' r='3.4'/%3E%3C/svg%3E">
@@ -25,6 +25,7 @@ button{font:700 18px/1 Barlow,Roboto,Arial,sans-serif;min-height:48px;padding:0 
 button:focus-visible{outline:4px solid var(--sun);outline-offset:3px}
 #ar,#flat{background:var(--sun);font-size:21px;min-height:60px;align-self:flex-start;padding:0 28px}
 #flat.second{background:#fff;font-size:18px;min-height:48px}
+#livello{border:0;margin:0;padding:0;display:flex}#livello legend{font-weight:700;padding:0 0 6px}#livello label{cursor:pointer}#livello input{position:absolute;opacity:0}#livello span{display:flex;align-items:center;min-height:48px;padding:0 16px;background:#8f0d08;font-weight:700}#livello label:first-of-type span{border-radius:10px 0 0 10px}#livello label:last-of-type span{border-radius:0 10px 10px 0}#livello input:checked+span{background:#fff;color:var(--ink)}#livello input:focus-visible+span{outline:4px solid var(--sun);outline-offset:2px}
 #hint{font-size:15px;opacity:.95}
 #suoni{font-size:15px}#suoni summary{cursor:pointer;font-weight:700;padding:10px 0}#suoni label{display:inline-flex;align-items:center;gap:8px;min-height:44px;margin-right:16px}#suoni input{width:22px;height:22px;accent-color:var(--sun)}#ver{display:block}
 #feats{position:fixed;right:20px;bottom:max(16px,env(safe-area-inset-bottom));background:var(--ink);padding:7px 13px;border-radius:8px;font-size:15px}
@@ -55,10 +56,11 @@ button:focus-visible{outline:4px solid var(--sun);outline-offset:3px}
 <canvas id="view" aria-label="Pista elettrica in 3D"></canvas>
 <main id="home">
   <h1>Pista!</h1>
-  <p>Una pista elettrica che si costruisce da sola nella tua stanza, ogni volta diversa. Gas col grilletto, molla prima della curva o ti accappotti.</p>
+  <p>Una pista elettrica che si costruisce da sola in casa tua, ogni volta diversa: passa dalle porte, gira attorno ai mobili. Gas col grilletto, molla prima della curva o ti accappotti.</p>
+  <fieldset id="livello"><legend>Rivale</legend><label><input type="radio" name="livello" value="0"><span>Facile</span></label><label><input type="radio" name="livello" value="1"><span>Media</span></label><label><input type="radio" name="livello" value="2"><span>Difficile</span></label></fieldset>
   <button id="ar" hidden>Entra in AR</button>
   <button id="flat">Prova sullo schermo</button>
-  <p id="hint">Per giocare nella tua stanza apri questa pagina dal browser del Quest 3.</p>
+  <p id="hint">Per giocare in casa tua apri questa pagina dal browser del Quest 3.</p>
   <details id="suoni"><summary>Suoni</summary>
     <label><input type="checkbox" name="ferro">Ferro</label><label><input type="checkbox" name="ingranaggio">Ingranaggio</label><label><input type="checkbox" name="stridio">Stridio</label><label><input type="checkbox" name="rivale">Auto rivale</label><label><input type="checkbox" name="urti">Urti e scatti</label>
     <span id="ver"></span></details>
@@ -74,6 +76,6 @@ button:focus-visible{outline:4px solid var(--sun);outline-offset:3px}
   <div id="garage"><button id="prev" aria-label="Auto precedente">‹</button><span id="carname"></span><button id="nextc" aria-label="Auto successiva">›</button></div>
   <div id="gas" role="slider" aria-label="Gas"><div id="gasfill"></div><b>GAS</b></div>
 </section>
-<script type="module" src="js/main.js?v=5"></script>
+<script type="module" src="js/main.js?v=6"></script>
 </body>
 </html>
