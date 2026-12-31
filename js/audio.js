@@ -1,6 +1,6 @@
 // Suoni: solo registrazioni vere (ferro che striscia, ingranaggio, urti, plastica, pubblico),
 // collocate nello spazio con il riverbero di una stanza. I file nascono da tools/audio.py.
-const SHOTS = 'dadi1 dadi2 dadi3 plastica1 plastica2 plastica3 legno1 legno2 legno3 colpo1 colpo2 colpo3 asse1 asse2 asse3 incastro1 incastro2 incastro3 incastro4 incastro5 giunto1 giunto2 giunto3 ferro stridio ingranaggio semaforo1 semaforo2 semaforo3 via.mp3 petardo.mp3 applausi.mp3 folla.mp3'.split(' ');
+const SHOTS = 'dadi1 dadi2 dadi3 plastica1 plastica2 plastica3 legno1 legno2 legno3 colpo1 colpo2 colpo3 asse1 asse2 asse3 incastro1 incastro2 incastro3 incastro4 incastro5 ferro stridio ingranaggio semaforo1 semaforo2 semaforo3 via.mp3 petardo.mp3 applausi.mp3 folla.mp3'.split(' ');
 const rnd = (a, b) => a + Math.random() * (b - a), pick = (n, k) => n + (1 + Math.floor(Math.random() * k));
 
 export class Sound {
@@ -35,7 +35,7 @@ export class Sound {
     const x = Math.min(1, v / 4), run = (v > .03 ? 1 : 0) * mine, bite = Math.min(1, Math.max(0, slip - .04) * 5);
     set(m.iron.src.playbackRate, (.62 + .5 * x) * (k ? .93 : 1), .05); set(m.iron.g.gain, run * .7 * x ** .85, .05); set(m.lp.frequency, 2200 + 6000 * x, .05);
     set(m.screech.src.playbackRate, .75 + .3 * x, .05); set(m.screech.g.gain, run * (.12 * x ** 2 + .5 * bite * Math.min(1, v)), .05); // in curva, quando la coda scivola, il ferro stride
-    set(m.gear.src.playbackRate, Math.max(.15, (.25 + 1.15 * x) * (k ? 1.06 : 1)), .04); set(m.gear.g.gain, run * (.24 + .2 * gas) * Math.min(1, v * 2), .05);
+    set(m.gear.src.playbackRate, Math.max(.4, (.55 + .6 * x) * (k ? 1.06 : 1)), .04); set(m.gear.g.gain, run * (.10 + .10 * gas) * Math.min(1, v * 2), .05);
   }
   hush() { this.cars?.forEach((m, k) => this.car(k, 0, 0, 0)); }
   play(n, { pos, to, vol = 1, rate = 1, delay = 0, dur } = {}) {
@@ -43,8 +43,6 @@ export class Sound {
     if (to) g.connect(to); else if (pos) { const p = this.pan(pos); g.connect(p); s.onended = () => p.disconnect(); } else { g.connect(this.out); g.connect(this.rev); }
     if (dur) { const o = Math.random() * Math.max(0, b.duration - dur); g.gain.setValueAtTime(vol, t + dur * .5); g.gain.linearRampToValueAtTime(0, t + dur); s.start(t, o, dur); } else s.start(t);
   }
-  /** Le ruote sui giunti tra i pezzi: due colpetti, prima l'asse davanti e poi quello dietro. */
-  joint(k, v) { const m = this.cars?.[k]; if (!m) return; const vol = Math.min(.5, .1 + v * .1) * (k ? .5 : 1), r = rnd(.85, 1.05); for (const [d, a] of [[0, 1], [.09 / Math.max(.4, v), .75]]) this.play(pick('giunto', 3), { to: m.p, vol: vol * a, rate: r, delay: d }); }
   snap(pos) { this.play(pick('incastro', 5), { pos, vol: rnd(.9, 1.4), rate: rnd(.8, 1.05) }); this.play(pick('legno', 3), { pos, vol: rnd(.35, .55), rate: rnd(1.1, 1.5), delay: .008 }); }
   hit(i, pos) { // i = forza dell'urto 0…1
     this.play(pick('colpo', 3), { pos, vol: .4 + i * 1.5, rate: rnd(.95, 1.3) - i * .15 }); this.play(pick('plastica', 3), { pos, vol: .35 + i * 1.2, rate: rnd(.8, 1.1), delay: .004 });

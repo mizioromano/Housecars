@@ -8,7 +8,7 @@ import { CarModel, GARAGE, loadCars } from './cars.js';
 import { Crash, conePlaces, initPhysics } from './crash.js';
 import { defaultRoom, roomFromPlanes, roomProxies, demoRoom } from './room.js';
 import { FX } from './fx.js';
-import { Sound } from './audio.js?v=3';
+import { Sound } from './audio.js?v=4';
 import { Board, Grip, fmt } from './hud.js';
 
 const $ = id => document.getElementById(id), LAPS = 10, H = 1 / 240, V3 = THREE.Vector3;
@@ -88,7 +88,7 @@ function runCar(s, dt, live) {
     if (e === 'lap' && live) lap(s);
   }
   model.pose(car); const K = G.tm.K, n = G.tr.n;
-  if (car.v > .3 && Math.floor(i0 / n * K) !== Math.floor(car.i / n * K)) { sound.joint(s.k, car.v); if (human(s.k)) buzz(s.k, Math.min(.25, car.v * .06), 8); } // giunti tra i pezzi
+  if (car.v > .3 && Math.floor(i0 / n * K) !== Math.floor(car.i / n * K)) { if (human(s.k)) buzz(s.k, Math.min(.25, car.v * .06), 8); } // giunti tra i pezzi
   if (human(s.k) && (car.load > .85 || car.tilt > .02)) buzz(s.k, Math.min(1, .3 + car.tilt), 20);
   if (car.v > 1.5 && Math.random() < dt * (gas > .8 ? 16 : 5)) { fx.sparks(carPos(s), 2, velOf(s), .35); }
   if (car.slip > .09 && Math.random() < dt * 40) fx.smoke(carPos(s));

@@ -45,12 +45,12 @@ def quilt(pool, secs, seg=(.3, .8), fade=.16):
     return y
 def gather(root, names, **k): return [c for a in names for c in chunks(root / a, **k)]
 soft = gather(K, ['Big Knife - Unsheath 2.wav', 'Big Knife - Sheath 1.wav', 'Small Knife - Sheath 1.wav', 'Small Knife - Scrape 2.wav', 'Big Knife - Unsheath 1.wav', 'Big Knife - Scrape 3.wav', 'Big Knife - Scrape 9.wav']) + gather(J, ['Scrape 01.wav', 'Scrape 02.wav'])
-hard = gather(K, [f'Serrated Knife - Scrape {i}.wav' for i in (1, 2, 4)] + ['Big Knife - Scrape 2.wav', 'Big Knife - Scrape 8.wav'])
+hard = gather(K, ['Big Knife - Scrape 2.wav', 'Big Knife - Scrape 4.wav', 'Big Knife - Scrape 5.wav', 'Big Knife - Scrape 8.wav', 'Small Knife - Scrape 6.wav', 'Unpleasant Scraping 2.wav'])
 print('spezzoni di ferro:', len(soft), len(hard), 'secondi', round(sum(map(len, soft)) / SR, 1), round(sum(map(len, hard)) / SR, 1))
 dense = lambda pool, secs, k: sum(quilt(pool, secs) for _ in range(k)) / np.sqrt(k) # due contatti insieme, come le due trecce
-save('ferro', np.tanh(dense(soft, 5, 2) * .3)); save('stridio', np.tanh(dense(hard, 4, 2) * .3))
+save('ferro', np.tanh(dense(soft, 5, 2) * .3)); save('stridio', np.tanh(dense(hard, 4, 3) * .3))
 
-# --- Ingranaggio: scatti veri di un cricchetto, uno per dente (30 denti al secondo a velocità 1)
+# --- Ingranaggio: scatti veri di un cricchetto
 def clicks(p, w=.045):
     x = load(p); e = np.convolve(np.abs(x), np.ones(88) / 88, 'same'); th = e.max() * .22; r = []; i = 0
     while i < len(x):
@@ -58,13 +58,13 @@ def clicks(p, w=.045):
         else: i += 1
     return r
 teeth = [c for i in (2, 3, 4, 5) for c in clicks(M / f'Ratchet Muted {i}.wav')] + [c for i in (1, 2, 5) for c in clicks(M / f'Cable Coiler {i}.wav')]
-teeth = [c for c in teeth if len(c) > 1200]; print('scatti di ingranaggio:', len(teeth)); TEETH = 15; order = rng.permutation(len(teeth))[:TEETH]; n = 4 * SR; y = np.zeros(n)
-for k in range(120): # 15 denti che si ripetono: si sente la ruota girare
-    c = teeth[order[k % len(order)]] * (.75 + .25 * np.sin(2 * np.pi * k / TEETH)) * rng.uniform(.85, 1.1); at = int((k / 30 + rng.normal(0, .0012)) * SR); np.add.at(y, (np.arange(len(c)) + at) % n, c)
+teeth = [c for c in teeth if len(c) > 1200]; print('scatti di ingranaggio:', len(teeth)); n = 4 * SR; y = np.zeros(n); RATE = 420
+for k in range(4 * RATE): # così fitti e irregolari che gli scatti si fondono: ingranaggio che gira, niente ticchettio
+    c = teeth[rng.integers(len(teeth))]; c = c / c.std() * rng.uniform(.7, 1); at = int((k + rng.uniform(-.5, .5)) / RATE * SR); np.add.at(y, (np.arange(len(c)) + at) % n, c)
+y = np.tile(y, 3); y, _ = level(y, .02, 2); y = y[n:2 * n]
 save('ingranaggio', y)
 for i in range(1, 4): shot(f'dadi{i}', G / f'casino-audio/dice-throw-{i}.mp3'); shot(f'plastica{i}', G / f'casino-audio/chips-collide-{i}.mp3'); shot(f'legno{i}', G / f'impact-sounds/impactWood_light_00{i - 1}.mp3'); shot(f'colpo{i}', G / f'impact-sounds/impactGeneric_light_00{i - 1}.mp3'); shot(f'asse{i}', G / f'impact-sounds/impactPlank_medium_00{i - 1}.mp3', maxs=.45, fade=.2)
 for i, k in enumerate(['snap-firm', 'snap-medium', 'clip-firm', 'clip-medium', 'latch-firm']): shot(f'incastro{i + 1}', F / f'interface/click-{k}.flac')
-for i, k in enumerate(['firm', 'medium', 'soft']): shot(f'giunto{i + 1}', F / f'interface/click-rocker-{k}.flac')
 for i in (1, 2, 3): shot(f'semaforo{i}', M / f'Click Button {i}.wav')
 shot('via', G / 'opengameart/bell-1.mp3', True, maxs=1.6, fade=.6)
 shot('petardo', F / 'celebration/celebration-popper.flac', True); shot('applausi', F / 'celebration/celebration-applause-big.flac', True); shot('folla', G / 'opengameart/crowd-1.mp3', True, maxs=5, fade=2)
