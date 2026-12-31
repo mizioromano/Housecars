@@ -1,17 +1,17 @@
 import * as THREE from 'three';
 import { OrbitControls } from '../vendor/addons/controls/OrbitControls.js';
 import { RoomEnvironment } from './../vendor/addons/environments/RoomEnvironment.js';
-import { insidePoly, distPoly } from './geom.js?v=7';
-import { SlotCar, Rival, LEVELS } from './slotcar.js?v=7';
-import { TrackMesh, SPREAD, FLY } from './trackmesh.js?v=7';
-import { CarModel, GARAGE, loadCars } from './cars.js?v=7';
-import { Crash, conePlaces, initPhysics } from './crash.js?v=7';
-import { defaultRoom, houseFromScan, scaled } from './scan.js?v=7';
-import { roomProxies, demoRoom } from './room.js?v=7';
-import { PilotSpot, CarArrow } from './spot.js?v=7';
-import { FX } from './fx.js?v=7';
-import { Sound } from './audio.js?v=7';
-import { Board, Grip, fmt } from './hud.js?v=7';
+import { insidePoly, distPoly } from './geom.js?v=8';
+import { SlotCar, Rival, LEVELS } from './slotcar.js?v=8';
+import { TrackMesh, SPREAD, FLY } from './trackmesh.js?v=8';
+import { CarModel, GARAGE, loadCars } from './cars.js?v=8';
+import { Crash, conePlaces, initPhysics } from './crash.js?v=8';
+import { defaultRoom, houseFromScan, scaled } from './scan.js?v=8';
+import { roomProxies, demoRoom } from './room.js?v=8';
+import { PilotSpot, CarArrow } from './spot.js?v=8';
+import { FX } from './fx.js?v=8';
+import { Sound } from './audio.js?v=8';
+import { Board, Grip, fmt } from './hud.js?v=8';
 
 const $ = id => document.getElementById(id), H = 1 / 240, V3 = THREE.Vector3;
 const renderer = new THREE.WebGLRenderer({ canvas: $('view'), antialias: true, alpha: true });
@@ -23,27 +23,29 @@ scene.environment = new THREE.PMREMGenerator(renderer).fromScene(new RoomEnviron
 const sun = new THREE.DirectionalLight('#fff1dc', 3.3); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -.0004; sun.shadow.normalBias = .004; sun.shadow.radius = 2.5; scene.add(sun, sun.target);
 const orbit = new OrbitControls(camera, renderer.domElement); orbit.target.set(0, .3, 0); orbit.enableDamping = true; orbit.maxPolarAngle = 1.5; orbit.minDistance = .4; orbit.maxDistance = 7; orbit.autoRotateSpeed = .5;
 
-const G = window.__gioco = { state: 'load', mode: 'cpu', play: false, room: null, tr: null, tm: null, phys: null, slots: [], T: 0, swap: false, car: 0, cam: 'orbit', seed: (Math.random() * 1e9) | 0, level: Math.max(0, Math.min(2, +(memo('livello') ?? 1))) || 0, laps: 10, THREE, scene, world, camera, renderer, board, fx };
+const G = window.__gioco = { state: 'load', mode: 'cpu', play: false, room: null, tr: null, tm: null, phys: null, slots: [], T: 0, swap: false, car: 0, cam: 'orbit', seed: (Math.random() * 1e9) | 0, level: Math.max(0, Math.min(2, +(memo('livello') ?? 1))) || 0, laps: 10, job: 0, THREE, scene, world, camera, renderer, board, fx };
 const demo = demoRoom(); let proxies = null, worker, jobId = 0;
 
 // ---------- pista ----------
 function askTrack(room, seed) {
-  const r = { ...room, meshes: undefined }, here = async () => (await import('./worker.js?v=7')).make(r, seed);
+  const r = { ...room, meshes: undefined, used: G.used }, here = async () => (await import('./worker.js?v=8')).make(r, seed);
   if (worker === false) return here();
   return new Promise(res => {
     const id = ++jobId, fail = () => { worker = false; here().then(res); }; // senza worker si calcola qui
-    try { worker ??= new Worker(new URL('./worker.js?v=7', import.meta.url), { type: 'module' }); } catch { return fail(); }
+    try { worker ??= new Worker(new URL('./worker.js?v=8', import.meta.url), { type: 'module' }); } catch { return fail(); }
     const h = e => { if (e.data.id !== id) return; worker.removeEventListener('message', h); G.why = e.data.why; res(e.data.tr); }; worker.addEventListener('message', h); worker.onerror = fail; worker.postMessage({ id, seed, room: r });
   });
 }
 async function newTrack(seed = (Math.random() * 1e9) | 0) {
-  if (G.busy) return; G.busy = true; sound.hush(); G.seed = seed; const room = G.room; clearCars();
+  if (G.busy) return; G.busy = true; const job = G.job; sound.hush(); G.seed = seed; const room = G.room; clearCars();
   if (G.tm) { G.state = 'undo'; G.T = Math.min(G.T, SPREAD + FLY); } else G.state = 'think';
   const t0 = performance.now(), tr = await askTrack(room, seed); if (G.tm) await new Promise(r => setTimeout(r, Math.max(0, 900 - performance.now() + t0)));
+  if (job !== G.job) return; // nel frattempo si è entrati o usciti dalla realtà aumentata
   G.busy = false; if (room !== G.room) return newTrack(seed);
   G.tm?.dispose(); G.phys?.dispose(); G.tm = G.phys = null; G.cones?.removeFromParent(); G.cones?.dispose(); spot.hide();
   if (!tr) { G.state = 'fail'; const w = G.why, n = x => x.toFixed(1).replace('.', ','); board.message('RIPROVO CON B', ['Non trovo dove far passare la pista', w ? `Pavimento libero: ${n(w.free)} m² su ${n(w.bare)}, in ${w.zones} zone` : 'X: rileggi la casa', `Stanze ${room.polys.length} · porte ${room.doors.length} · mobili ${room.obstacles.length} · superfici ${room.meshes?.length || 0}`]); return; }
-  G.tr = tr; G.laps = tr.len > 28 ? 6 : 10; world.scale.setScalar(tr.scale); const rs = scaled(room, tr.scale); G.tm = new TrackMesh(tr, rs); world.add(G.tm.group); G.phys = new Crash(tr, rs);
+  if (G.play) G.used = [...(G.used || []), Array.from({ length: Math.ceil(tr.n / 8) }, (_, i) => [tr.pos[i * 24] * tr.scale, tr.pos[i * 24 + 2] * tr.scale])].slice(-4); // la prossima pista preferirà le zone non ancora usate
+  room.doors.push(...(tr.passages || [])); G.tr = tr; G.laps = tr.len > 28 ? 6 : 10; world.scale.setScalar(tr.scale); const rs = scaled(room, tr.scale); G.tm = new TrackMesh(tr, rs); world.add(G.tm.group); G.phys = new Crash(tr, rs);
   const inRoom = (x, z) => rs.polys.some(p => insidePoly(x, z, p) && distPoly(x, z, p) > .05) && !rs.obstacles.some(o => insidePoly(x, z, o.poly) || distPoly(x, z, o.poly) < .04);
   const pl = conePlaces(tr, rs, inRoom), cone = coneGeo(); G.cones = new THREE.InstancedMesh(cone, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .5 }), Math.max(1, pl.length)); G.cones.count = pl.length; G.cones.castShadow = true; G.cones.frustumCulled = false; G.cones.visible = false; world.add(G.cones); pl.forEach(p => G.phys.addCone(G.cones, p));
   const c = new THREE.Box3().setFromArray(tr.pos), m = c.getCenter(new V3()), r = c.getSize(new V3()).length() / 2 + .3; G.center = m; G.radius = r; spot.place(tr, m); aimSun();
@@ -152,7 +154,7 @@ function unbind(frame) {
   const free = G.ub.getOffsetReferenceSpace(o.transform); G.free = true; renderer.xr.setReferenceSpace(free); onReset(G.ub);
 }
 const onReset = sp => sp.addEventListener?.('reset', e => {
-  if (sp !== (G.free ? G.ub : renderer.xr.getReferenceSpace())) return; scan.p.clear(); scan.m.clear(); if (!e.transform || G.free) return; // le posizioni lette prima non valgono più
+  if (sp !== (G.free ? G.ub : renderer.xr.getReferenceSpace())) return; scan.p.clear(); scan.m.clear(); G.used = []; if (!e.transform || G.free) return; // le posizioni lette prima non valgono più
   const m = new THREE.Matrix4().fromArray(e.transform.inverse.matrix); for (const o of [world, proxies]) if (o) { const s = o.scale.x; o.updateMatrix(); o.applyMatrix4(m); o.rotation.set(0, new THREE.Euler().setFromQuaternion(o.quaternion, 'YXZ').y, 0); o.scale.setScalar(s); } aimSun();
 });
 function setRoom(room) { G.room = room; world.position.set(0, 0, 0); world.rotation.set(0, 0, 0); world.scale.setScalar(1); proxies?.removeFromParent(); proxies = null; spot.hide(); demo.group.removeFromParent(); if (renderer.xr.isPresenting) scene.add(proxies = roomProxies(room)); else scene.add(demo.group); }
@@ -176,22 +178,26 @@ function pollXR(frame, dt) {
 async function enterAR() {
   try {
     sound.start(); const s = await navigator.xr.requestSession('immersive-ar', { requiredFeatures: ['local-floor'], optionalFeatures: ['unbounded', 'plane-detection', 'mesh-detection'] });
-    s.addEventListener('end', () => { document.body.classList.remove('xr'); sound.hush(); G.play = false; clearCars(); G.tm?.dispose(); G.tm = null; G.cones?.removeFromParent(); G.busy = false; setRoom(demo.room); newTrack(); });
+    s.addEventListener('end', () => { document.body.classList.remove('xr'); sound.hush(); G.play = false; clearCars(); G.tm?.dispose(); G.tm = null; G.cones?.removeFromParent(); G.job++; G.busy = false; setRoom(demo.room); newTrack(); });
     G.ub = null; G.free = false; s.requestReferenceSpace('unbounded').then(u => G.ub = u).catch(() => {}); await renderer.xr.setSession(s); renderer.xr.setFoveation(.4); document.body.classList.add('xr');
 onReset(renderer.xr.getReferenceSpace());
     if (s.supportedFrameRates && s.updateTargetFrameRate) { const r = [...s.supportedFrameRates]; s.updateTargetFrameRate(r.includes(90) ? 90 : Math.max(...r)).catch(() => {}); } G.slow = 0;
-    clearCars(); G.tm?.dispose(); G.tm = null; G.cones?.removeFromParent(); demo.group.removeFromParent(); G.play = true; G.nPl = 0; G.asked = G.rescan = 0; scan.p.clear(); scan.m.clear(); G.state = 'scan'; G.T = 0; G.placed = false;
+    clearCars(); G.tm?.dispose(); G.tm = null; G.cones?.removeFromParent(); demo.group.removeFromParent(); G.play = true; G.nPl = 0; G.asked = G.rescan = 0; scan.p.clear(); scan.m.clear(); G.used = []; G.state = 'scan'; G.T = 0; G.placed = false; G.job++; G.busy = false;
   } catch (e) { $('hint').textContent = 'Non riesco ad aprire la realtà aumentata: ' + e.message; }
 }
 G.enterAR = enterAR;
 
 // ---------- ciclo ----------
+/** Il tabellone sta sempre in alto, sopra la linea degli occhi e inclinato verso chi guarda: la pista resta libera. */
 function placeBoard(dt) {
-  const xr = renderer.xr.isPresenting, m = board.mesh, cam = xr ? renderer.xr.getCamera() : camera, c = new V3().setFromMatrixPosition(cam.matrixWorld); m.visible = xr || (G.play && G.cam !== 'chase');
-  if (G.state === 'place' && xr) { const d = new V3(0, 0, -1).transformDirection(cam.matrixWorld); d.y = 0; d.normalize(); const t = c.clone().addScaledVector(d, 1.5); t.y = c.y - .05; m.position.lerp(t, 1 - Math.exp(-dt * 2)); }
-  else if (G.state === 'scan' || !G.tr || !G.tm) { if (!G.placed && xr && G.T > .1) { const d = new V3(0, 0, -1).transformDirection(cam.matrixWorld); d.y = 0; m.position.copy(c).addScaledVector(d.normalize(), 1.3); m.position.y = Math.max(.9, c.y - .12); G.placed = true; } }
-  else { const t = world.localToWorld(G.tm.start.pos.clone().add(new V3(0, .56, 0))); m.position.lerp(t, 1 - Math.exp(-dt * 3)); }
-  m.rotation.set(0, Math.atan2(c.x - m.position.x, c.z - m.position.z), 0);
+  const xr = renderer.xr.isPresenting, m = board.mesh, cam = xr ? renderer.xr.getCamera() : camera, c = new V3().setFromMatrixPosition(cam.matrixWorld), t = new V3(); m.visible = xr || (G.play && G.cam === 'orbit');
+  if (xr) {
+    const d = new V3(0, 0, -1).transformDirection(cam.matrixWorld); d.y = 0; d.normalize(); const s = G.tr && G.tm && !['place', 'scan'].includes(G.state) && wpos(spot.group.position);
+    if (s && Math.hypot(s.x - c.x, s.z - c.z) < 1.2) { const g = wpos(G.center); d.set(g.x - c.x, 0, g.z - c.z).normalize(); } // al posto pilota: fermo, verso la pista
+    else if (G.bd && G.bd.dot(d) > .8) d.copy(G.bd); (G.bd ??= new V3()).copy(d); // altrove segue lo sguardo solo se ci si gira parecchio
+    const y0 = G.room?.floorY || 0; t.copy(c).addScaledVector(d, 1.9); t.y = Math.max(c.y + .45, Math.min(c.y + .95, y0 + (G.room?.ceil || 2.5) - .2)); if (!G.placed) { if (G.T < .1 && G.state === 'scan') return; m.position.copy(t); G.placed = true; }
+  } else if (G.tm) t.copy(wpos(G.tm.start.pos)).y += 1; else return;
+  m.position.lerp(t, 1 - Math.exp(-dt * 3)); m.scale.setScalar(xr ? 1.25 : 1); m.rotation.set(Math.atan2(m.position.y - c.y, Math.hypot(c.x - m.position.x, c.z - m.position.z)), Math.atan2(c.x - m.position.x, c.z - m.position.z), 0, 'YXZ');
 }
 function refresh() {
   const xr = renderer.xr.isPresenting, S = G.state;
@@ -239,14 +245,14 @@ function resize() { const w = innerWidth, h = innerHeight; if (renderer.xr.isPre
 addEventListener('resize', resize);
 
 // ---------- pagina ----------
-$('ar').onclick = enterAR; $('flat').onclick = () => { sound.start(); G.play = true; if (innerWidth < innerHeight) G.cam = 'chase'; document.body.classList.add('play'); resize(); if (G.state === 'race' || G.state === 'finish' || G.state === 'grid') grid(); };
+$('ar').onclick = enterAR; $('flat').onclick = () => { G.used = []; sound.start(); G.play = true; if (innerWidth < innerHeight) G.cam = 'chase'; document.body.classList.add('play'); resize(); if (G.state === 'race' || G.state === 'finish' || G.state === 'grid') grid(); };
 $('new').onclick = () => newTrack(); $('again').onclick = restart; $('cam').onclick = camMode; $('exit').onclick = () => { G.play = false; if (G.cam !== 'orbit') camera.position.set(2.7, 2.3, 2.9); orbit.target.set(0, .3, 0); G.cam = 'orbit'; sound.hush(); document.body.classList.remove('play'); resize(); };
 $('prev').onclick = () => swapCar(-1); $('nextc').onclick = () => swapCar(1); $('carname').textContent = GARAGE[0].name;
 const pad = $('gas'), mv = e => { const r = pad.getBoundingClientRect(); input.touch = Math.max(0, Math.min(1, (r.bottom - 12 - e.clientY) / (r.height - 24))); }; pad.onpointerdown = e => { pad.setPointerCapture(e.pointerId); mv(e); }; pad.onpointermove = e => { if (pad.hasPointerCapture(e.pointerId)) mv(e); }; pad.onpointerup = pad.onpointercancel = () => input.touch = 0; pad.oncontextmenu = e => e.preventDefault();
 navigator.xr?.isSessionSupported('immersive-ar').then(ok => { if (ok) { $('ar').hidden = false; $('hint').textContent = 'Controller in mano: poi segui il cerchio giallo a terra.'; $('flat').classList.add('second'); } }).catch(() => {});
 G.step = step; G.stopLoop = () => renderer.setAnimationLoop(null); const saved = (() => { try { return JSON.parse(localStorage.suoni || '{}'); } catch { return {}; } })(); // interruttori dei suoni
 for (const b of document.querySelectorAll('#suoni input')) { b.checked = saved[b.name] !== 0; sound.on[b.name] = +b.checked; b.onchange = () => { sound.on[b.name] = +b.checked; try { localStorage.suoni = JSON.stringify(sound.on); } catch { /* senza memoria */ } }; }
-const VER = 7; $('ver').textContent = 'Versione ' + VER; // se il browser ha in memoria una versione vecchia, passa da solo alla nuova
+const VER = 8; $('ver').textContent = 'Versione ' + VER; // se il browser ha in memoria una versione vecchia, passa da solo alla nuova
 fetch('version.json', { cache: 'no-store' }).then(r => r.json()).then(v => { if (v.v > VER && !location.search.includes('agg=' + v.v)) location.replace('?agg=' + v.v); }).catch(() => {});
 G.setLevel = setLevel; G.spot = spot; for (const b of document.querySelectorAll('#livello input')) { b.checked = +b.value === G.level; b.onchange = () => setLevel(+b.value); }
 G.newTrack = newTrack; G.swapCar = swapCar; G.restart = restart; G.camMode = camMode; G.input = input; G.sound = sound; G.resize = resize;

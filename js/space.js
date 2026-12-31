@@ -1,6 +1,6 @@
 // Lo spazio libero della casa, su una griglia da 5 cm: da qui passano sia la pista sia il posto pilota.
 // Muri, mobili e tutto ciò che il visore ha rilevato sono celle vietate. Le stanze comunicano solo attraverso le porte. Nessuna dipendenza.
-import { insidePoly, doorAt } from './geom.js?v=7';
+import { insidePoly, doorAt } from './geom.js?v=8';
 const C = .05, WALL = 9, MINROOM = 1.2;
 export const EYE = 1.6;
 
@@ -13,15 +13,21 @@ export function buildSpace(room, alt = 0) {
   const box = (p, f) => { let a = 1e9, b = -1e9, c = 1e9, d = -1e9; for (const [x, z] of p) { a = Math.min(a, x); b = Math.max(b, x); c = Math.min(c, z); d = Math.max(d, z); } for (let x = a; x <= b + C / 2; x += C / 2) for (let z = c; z <= d + C / 2; z += C / 2) if (insidePoly(x, z, p)) { const i = at(x, z); if (i >= 0) f(i); } };
   // superfici rilevate dal visore, senza le macchioline isolate dovute al rumore
   if (room.hits) { const M = new Float32Array(N); for (let k = 0; k < room.hits.length; k += 3) { const i = at(room.hits[k], room.hits[k + 1]); if (i >= 0) M[i] = Math.max(M[i], room.hits[k + 2]); } const seen = new Uint8Array(N); for (let i = 0; i < N; i++) if (M[i] && !seen[i]) { const g = flood(i, j => M[j] > 0, seen); if (g.length > 3) for (const j of g) H[j] = M[j]; } }
-  for (const o of room.obstacles || []) box(o.poly, i => { O[i] = Math.max(O[i], o.top); H[i] = Math.max(H[i], o.top); });
+  const HM = H.slice(); for (const o of room.obstacles || []) box(o.poly, i => { O[i] = Math.max(O[i], o.top); H[i] = Math.max(H[i], o.top); });
   for (const [ax, az, bx, bz] of room.walls || []) { const n = Math.ceil(Math.hypot(bx - ax, bz - az) / C * 2) + 1; for (let k = 0; k <= n; k++) { const i = at(ax + (bx - ax) * k / n, az + (bz - az) * k / n); if (i >= 0) { H[i] = WALL; if (i + 1 < N) H[i + 1] = WALL; if (i + nx < N) H[i + nx] = WALL; } } }
   const IN = new Uint8Array(N); for (const p of room.polys) box(p, i => IN[i] = 1); for (let i = 0; i < N; i++) if (!IN[i]) H[i] = WALL;
   // stanze: zone libere separate dai muri
   const lab = new Int16Array(N).fill(-1), seen = new Uint8Array(N), parts = []; for (let i = 0; i < N; i++) if (!H[i] && !seen[i]) { const g = flood(i, j => !H[j], seen); if (g.length * C * C > MINROOM) { for (const j of g) lab[j] = parts.length; parts.push(g); } }
+  const side = (d, s) => { for (let n = .02; n < .75; n += .025) for (const l of [0, -d.w / 4, d.w / 4]) { const i = at(d.x + d.nx * n * s - d.nz * l, d.z + d.nz * n * s + d.nx * l); if (i >= 0 && lab[i] >= 0) return { n, r: lab[i] }; } return null; };
+  // passaggi senza porta: tra due pavimenti noti, dove la scansione mostra il muro ai lati ma il vuoto in mezzo
+  const doors0 = [...room.doors || []], passages = []; if (room.hits?.length) for (const [ax, az, bx, bz] of [...room.walls || [], ...room.polys.flatMap(p => p.map((a, i) => [...a, ...p[(i + 1) % p.length]]))]) {
+    const l = Math.hypot(bx - ax, bz - az), m = Math.floor(l / C); if (m < 14) continue; const ux = (bx - ax) / l, uz = (bz - az) / l, col = []; let shut = 0;
+    for (let k = 0; k <= m; k++) { let h = 0; for (let n = -.3; n <= .3 && !h; n += C / 2) { const i = at(ax + ux * k * C - uz * n, az + uz * k * C + ux * n); if (i >= 0 && (HM[i] || O[i])) h = 1; } col.push(h); shut += h; }
+    if (shut < m * .15) continue; for (let k = 0; k <= m; k++) if (!col[k]) { let e = k; while (e < m && !col[e + 1]) e++; const w = (e - k) * C, c = (k + e) / 2 * C; if (w > .6 && w < 3.5 && (k > 0 || e < m)) { const d = { x: ax + ux * c, z: az + uz * c, nx: -uz, nz: ux, w: w - .04 }, a = side(d, -1), b = side(d, 1); if (a && b && a.r !== b.r && !doors0.some(q => Math.hypot(q.x - d.x, q.z - d.z) < .6)) { doors0.push(d); passages.push(d); } } k = e; }
+  }
   // porte: valgono solo se dall'altra parte c'è un pavimento conosciuto
-  const links = []; for (const d of room.doors || []) {
-    const side = s => { for (let n = .02; n < .75; n += .025) for (const l of [0, -d.w / 4, d.w / 4]) { const i = at(d.x + d.nx * n * s - d.nz * l, d.z + d.nz * n * s + d.nx * l); if (i >= 0 && lab[i] >= 0) return { n, r: lab[i] }; } return null; };
-    const a = side(-1), b = side(1); if (a && b && a.r !== b.r) links.push({ ...d, a: a.r, b: b.r, n0: -Math.max(.2, a.n + .05), n1: Math.max(.2, b.n + .05) });
+  const links = []; for (const d of doors0) {
+    const a = side(d, -1), b = side(d, 1); if (a && b && a.r !== b.r) links.push({ ...d, a: a.r, b: b.r, n0: -Math.max(.2, a.n + .05), n1: Math.max(.2, b.n + .05) });
   }
   let home = 0; parts.forEach((g, i) => { if (g.length > parts[home].length) home = i; });
   if (room.player) { let bd = .8; parts.forEach((g, r) => { for (const i of g) { const d = Math.hypot(cx(i) - room.player[0], cz(i) - room.player[1]); if (d < bd) { bd = d; home = r; } } }); }
@@ -37,7 +43,7 @@ export function buildSpace(room, alt = 0) {
   for (let z = nz - 2; z > 0; z--) for (let x = nx - 2; x > 0; x--) { const i = z * nx + x; if (D[i]) D[i] = Math.min(D[i], D[i + 1] + 1, D[i + nx] + 1, D[i + nx + 1] + q, D[i + nx - 1] + q); }
   for (let i = 0; i < N; i++) if (D[i] > 1e5) D[i] = 0;
   return {
-    home, doors, zones: zones.length, rooms: [...reach], area: [...reach].reduce((a, r) => a + parts[r].length, 0) * C * C,
+    home, doors, passages, zones: zones.length, grid: { nx, nz, at, cx, cz, lab, clear: i => Math.max(0, D[i] * C * .95 - C * .7) }, rooms: [...reach], area: [...reach].reduce((a, r) => a + parts[r].length, 0) * C * C,
     clear(x, z) { const i = at(x, z); return i < 0 ? 0 : Math.max(0, D[i] * C * .95 - C * .7); },
     /** Celle con almeno m metri d'aria attorno: [x, z, stanza]. */
     cells(m) { const r = []; for (const k of reach) for (const i of parts[k]) if (D[i] * C * .95 - C * .7 > m) r.push([cx(i), cz(i), k]); return r; },
