@@ -1,4 +1,4 @@
-import { generate } from './track.js?v=6';
-import { validate } from './slotcar.js?v=6';
-export function make(room, seed) { let tr = null; for (let k = 0; k < 2 && !tr; k++) tr = generate(room, seed + k * 101, validate); return tr; }
-if (typeof document === 'undefined') onmessage = ({ data: { room, seed, id } }) => postMessage({ id, tr: make(room, seed) });
+import { generate, survey } from './track.js?v=7';
+import { validate } from './slotcar.js?v=7';
+export function make(room, seed) { return generate(room, seed, validate); }
+if (typeof document === 'undefined') globalThis.onmessage = ({ data: { room, seed, id } }) => { const tr = make(room, seed); postMessage({ id, tr, why: tr ? null : survey(room) }); };

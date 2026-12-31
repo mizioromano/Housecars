@@ -1,11 +1,11 @@
 // Lo spazio libero della casa, su una griglia da 5 cm: da qui passano sia la pista sia il posto pilota.
 // Muri, mobili e tutto ciò che il visore ha rilevato sono celle vietate. Le stanze comunicano solo attraverso le porte. Nessuna dipendenza.
-import { insidePoly, doorAt } from './geom.js?v=6';
+import { insidePoly, doorAt } from './geom.js?v=7';
 const C = .05, WALL = 9, MINROOM = 1.2;
 export const EYE = 1.6;
 
 /** room: { polys:[pavimento di ogni stanza], walls:[[x,z,x,z]…], doors:[{x,z,nx,nz,w}], obstacles:[{poly, top}], hits: Float32Array [x,z,y…] dalla scansione, player } */
-export function buildSpace(room) {
+export function buildSpace(room, alt = 0) {
   let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; for (const p of room.polys) for (const [x, z] of p) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z); }
   x0 -= 2 * C; z0 -= 2 * C; const nx = Math.ceil((x1 - x0) / C) + 3, nz = Math.ceil((z1 - z0) / C) + 3, N = nx * nz, H = new Float32Array(N), O = new Float32Array(N), cx = i => x0 + (i % nx + .5) * C, cz = i => z0 + (Math.floor(i / nx) + .5) * C;
   const at = (x, z) => { const a = Math.floor((x - x0) / C), b = Math.floor((z - z0) / C); return a < 0 || b < 0 || a >= nx || b >= nz ? -1 : b * nx + a; }, near = i => [i - 1, i + 1, i - nx, i + nx].filter(j => j >= 0 && j < N);
@@ -25,7 +25,11 @@ export function buildSpace(room) {
   }
   let home = 0; parts.forEach((g, i) => { if (g.length > parts[home].length) home = i; });
   if (room.player) { let bd = .8; parts.forEach((g, r) => { for (const i of g) { const d = Math.hypot(cx(i) - room.player[0], cz(i) - room.player[1]); if (d < bd) { bd = d; home = r; } } }); }
-  const reach = new Set(parts.length ? [home] : []); for (let g = 1; g;) { g = 0; for (const l of links) if (reach.has(l.a) !== reach.has(l.b)) { reach.add(l.a); reach.add(l.b); g = 1; } }
+  // zone collegate tra loro: prima quella del giocatore, poi le altre dalla più grande
+  const zone = h => { const s = new Set([h]); for (let g = 1; g;) { g = 0; for (const l of links) if (s.has(l.a) !== s.has(l.b)) { s.add(l.a); s.add(l.b); g = 1; } } return s; }, size = z => [...z].reduce((a, r) => a + parts[r].length, 0), zones = [], done = new Set();
+  if (parts.length) for (const h of [home, ...parts.map((_, i) => i)]) if (!done.has(h)) { const z = zone(h); z.forEach(r => done.add(r)); zones.push(z); }
+  zones.push(...zones.splice(1).sort((a, b) => size(b) - size(a))); if (zones[1] && size(zones[0]) * C * C < 2.5 && size(zones[1]) > size(zones[0])) zones.splice(0, 2, zones[1], zones[0]);
+  const reach = zones[alt] || new Set(); home = reach.has(home) ? home : [...reach][0] ?? 0;
   const doors = links.filter(l => reach.has(l.a)), free = new Uint8Array(N); for (const r of reach) for (const i of parts[r]) free[i] = 1;
   if (doors.length) for (let i = 0; i < N; i++) if (!free[i] && !O[i] && doors.some(d => doorAt(d, cx(i), cz(i), d.n0, d.n1))) { free[i] = 1; H[i] = 0; }
   const D = new Float32Array(N); for (let i = 0; i < N; i++) D[i] = free[i] ? 1e6 : 0; // distanza dall'ostacolo più vicino
@@ -33,7 +37,7 @@ export function buildSpace(room) {
   for (let z = nz - 2; z > 0; z--) for (let x = nx - 2; x > 0; x--) { const i = z * nx + x; if (D[i]) D[i] = Math.min(D[i], D[i + 1] + 1, D[i + nx] + 1, D[i + nx + 1] + q, D[i + nx - 1] + q); }
   for (let i = 0; i < N; i++) if (D[i] > 1e5) D[i] = 0;
   return {
-    home, doors, rooms: [...reach], area: [...reach].reduce((a, r) => a + parts[r].length, 0) * C * C,
+    home, doors, zones: zones.length, rooms: [...reach], area: [...reach].reduce((a, r) => a + parts[r].length, 0) * C * C,
     clear(x, z) { const i = at(x, z); return i < 0 ? 0 : Math.max(0, D[i] * C * .95 - C * .7); },
     /** Celle con almeno m metri d'aria attorno: [x, z, stanza]. */
     cells(m) { const r = []; for (const k of reach) for (const i of parts[k]) if (D[i] * C * .95 - C * .7 > m) r.push([cx(i), cz(i), k]); return r; },

@@ -1,7 +1,7 @@
 // Dalla pista matematica alla plastica: piano con slot e rotaie, cordoli, guard-rail, piloni, neon, portale.
 // Tutta la pista sta in tre mesh; il montaggio dei pezzi avviene nel vertex shader (nessun costo per la CPU).
 import * as THREE from 'three';
-import { W, LANE, DECK, makeRng } from './track.js?v=6';
+import { W, LANE, DECK, makeRng } from './track.js?v=7';
 
 export const SPREAD = 4.4, FLY = .95;
 

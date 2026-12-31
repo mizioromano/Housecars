@@ -2,5 +2,5 @@
  "name": "housecars",
  "private": true,
  "type": "module",
- "scripts": { "test": "node tools/test.mjs" }
+ "scripts": { "test": "node tools/test.mjs && node tools/case.mjs" }
 }

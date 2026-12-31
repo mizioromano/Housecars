@@ -24,9 +24,9 @@ Sullo schermo: cursore GAS, barra spaziatrice o grilletto destro di un gamepad. 
 - `js/track.js` generatore casuale; `js/slotcar.js` fisica nello slot (qui stanno i valori da regolare: `CAR` per l'auto, `LEVELS` per il rivale)
 - `js/crash.js` incidenti (Rapier); `js/trackmesh.js` grafica della pista; `js/cars.js` auto
 - `js/space.js` spazio libero, porte e posto pilota; `js/spot.js` cerchio a terra e freccia sull'auto
-- `js/room.js` lettura della casa; `js/main.js` gara, comandi, sessione AR
+- `js/scan.js` lettura della casa; `js/room.js` occlusioni e salotto finto; `js/main.js` gara, comandi, sessione AR
 
-Prove del generatore e della fisica: `npm test`. A ogni modifica: `node tools/versione.mjs N`. `tools/car.mjs` riduce il modello della GT.
+Prove del generatore e della fisica: `npm test` (`tools/case.mjs`: case piccole, piene di mobili e scansionate male). A ogni modifica: `node tools/versione.mjs N`. `tools/car.mjs` riduce il modello della GT.
 
 ## Crediti
 - GT: "Car Concept" di Eric Chadwick / DGG e Unity Fan, dai glTF Sample Assets di Khronos, CC BY 4.0, https://creativecommons.org/licenses/by/4.0/ (semplificata, loghi rimossi, colori cambiati)
