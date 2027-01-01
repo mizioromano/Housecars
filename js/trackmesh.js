@@ -1,7 +1,7 @@
 // Dalla pista matematica alla plastica: piano con slot e rotaie, cordoli, guard-rail, piloni, neon, portale.
 // Tutta la pista sta in tre mesh; il montaggio dei pezzi avviene nel vertex shader (nessun costo per la CPU).
 import * as THREE from 'three';
-import { W, LANE, DECK, makeRng } from './track.js?v=8';
+import { W, LANE, DECK, makeRng } from './track.js?v=9';
 
 export const SPREAD = 4.4, FLY = .95;
 
@@ -102,12 +102,13 @@ export class TrackMesh {
     const column = (x, y0, y1, z, col, pc) => { if (y1 - y0 < .012) return; trim.geo(cyl, M.compose(new THREE.Vector3(x, (y0 + y1) / 2, z), q.identity(), new THREE.Vector3(1, y1 - y0, 1)), col, pc); trim.geo(base, M.makeTranslation(x, y0 + .004, z), pylD, pc); };
     const beam = (a, b, t, col, pc) => { const d = b.clone().sub(a), l = d.length(); trim.geo(bar, M.compose(a.clone().add(b).multiplyScalar(.5), q.setFromUnitVectors(up, d.normalize()), new THREE.Vector3(t, l, t)), col, pc); };
     const free = (x, z, y, i) => { for (let j = 0; j < n; j += 2) if (pos[j * 3 + 1] < y - .06 && Math.hypot(pos[j * 3] - x, pos[j * 3 + 2] - z) < w + .025) return false; return true; };
+    const tall = (room.base || 0) > .5; // pista alta: pochi piloni, per non fare una foresta
     for (let i = 0, last = -99; i < n; i++) {
-      const a = i * 3; if ((i - last) * tr.ds < .27 || tr.loop[i] || U[a + 1] < .5) continue;
+      const a = i * 3; if ((i - last) * tr.ds < (tall ? .6 : .27) || tr.loop[i] || U[a + 1] < .5) continue;
       const pc = { ...pieceOf(i) }; pc.t = Math.max(0, pc.t - .3); const e = [-1, 1].map(s => new THREE.Vector3(...pt(i, s * .062, -DECK - .006)));
       const g = e.map(v => floorAt(v.x, v.z)); if (Math.max(e[0].y - g[0], e[1].y - g[1]) < .03) continue;
       if (!e.every(v => free(v.x, v.z, v.y))) continue; last = i;
-      const c = pt(i, 0, 0), hi = c[1] > .35; e.forEach((v, k) => column(v.x, g[k], v.y, v.z, pyl, pc));
+      const c = pt(i, 0, 0), hi = !tall && c[1] > .35; e.forEach((v, k) => column(v.x, g[k], v.y, v.z, pyl, pc)); if (tall) for (const y of [.33, .66]) beam(new THREE.Vector3(e[0].x, g[0] + (e[0].y - g[0]) * y, e[0].z), new THREE.Vector3(e[1].x, g[1] + (e[1].y - g[1]) * y, e[1].z), .006, pylD, pc);
       beam(new THREE.Vector3(...pt(i, -.075, -DECK - .005)), new THREE.Vector3(...pt(i, .075, -DECK - .005)), .011, pyl, pc);
       if (hi) for (let y = Math.max(...g) + .1, z = 0; y + .12 < Math.min(e[0].y, e[1].y); y += .12, z++) beam(new THREE.Vector3(e[z & 1].x, y, e[z & 1].z), new THREE.Vector3(e[1 - (z & 1)].x, y + .12, e[1 - (z & 1)].z), .005, pylD, pc);
     }

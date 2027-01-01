@@ -6,8 +6,10 @@ Regole decise da chi ha voluto il gioco. Valgono per ogni modifica futura.
 - **Niente confini in AR.** Il confine di sicurezza del Quest (boundary, Guardian) non serve: non deve comparire né limitare chi si muove per la casa. Il gioco chiede lo spazio `unbounded` di WebXR e non usa mai `bounded-floor`.
 - **La pista sta dentro la casa, non dentro una stanza.** Può estendersi su più stanze.
 - **La pista può attraversare le porte, mai i muri né i mobili.** Non passa nemmeno sopra i mobili.
-- **Tutta la casa va sfruttata**, corridoi compresi: ogni nuova pista preferisce le zone non ancora usate.
-- **Il tabellone sta in alto** e non copre mai la vista della pista.
+- **Tutte le stanze lette vanno usate**, corridoi e disimpegni aperti compresi: ogni nuova pista preferisce le zone non ancora usate.
+- **La pista sta ad altezza busto** di chi gioca, non a terra.
+- **Il tabellone sta appena sopra la pista**, né troppo in alto né davanti: non copre mai la vista.
+- Il posto pilota non va messo nei corridoi e nei disimpegni: lì deve passare la pista.
 - I controller mostrati in AR hanno forme morbide e armoniche, senza spigoli.
 
 ## Gioco

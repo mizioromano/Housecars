@@ -1,7 +1,7 @@
 // Lo spazio libero della casa, su una griglia da 5 cm: da qui passano sia la pista sia il posto pilota.
 // Muri, mobili e tutto ciò che il visore ha rilevato sono celle vietate. Le stanze comunicano solo attraverso le porte. Nessuna dipendenza.
-import { insidePoly, doorAt } from './geom.js?v=8';
-const C = .05, WALL = 9, MINROOM = 1.2;
+import { insidePoly, doorAt } from './geom.js?v=9';
+const C = .05, WALL = 9, MINROOM = .7;
 export const EYE = 1.6;
 
 /** room: { polys:[pavimento di ogni stanza], walls:[[x,z,x,z]…], doors:[{x,z,nx,nz,w}], obstacles:[{poly, top}], hits: Float32Array [x,z,y…] dalla scansione, player } */
@@ -60,7 +60,9 @@ export function view(space, p, pts) {
 }
 /** Alcuni posti da cui guidare: sgombri, con la vista più ampia e senza doversi girare. Ogni volta diversi. */
 export function pilotSpots(space, R, k = 4) {
-  const c = space.cells(.27), all = space.cells(.1); if (!c.length) return []; const pick = a => a[Math.floor(R() * a.length)], pts = Array.from({ length: 90 }, () => { const p = pick(all); return [p[0], p[1], .2]; });
+  let c = space.cells(.27); const all = space.cells(.1); if (!c.length) return []; // mai nei corridoi e nelle stanze strette: lì deve passare la pista
+  const roomy = new Set(space.cells(.75).map(p => p[2])), open = c.filter(p => roomy.has(p[2]) && !space.doors.some(d => Math.hypot(d.x - p[0], d.z - p[1]) < .9)); if (open.length > 20) c = open;
+  const pick = a => a[Math.floor(R() * a.length)], pts = Array.from({ length: 90 }, () => { const p = pick(all); return [p[0], p[1], .2]; });
   const s = Array.from({ length: 130 }, () => { const p = pick(c), w = view(space, p, pts); return { p, q: w.vis * 3 - Math.max(0, w.spread - 1.3) * .8 + R() * .45 }; }).sort((a, b) => b.q - a.q), out = [];
   for (const o of s) if (out.length < k && out.every(e => Math.hypot(e[0] - o.p[0], e[1] - o.p[1]) > .5)) out.push(o.p); return out;
 }

@@ -1,5 +1,5 @@
 // Lettura della casa: dai piani e dalle superfici del visore a pavimenti, muri, porte e mobili. Nessuna dipendenza.
-import { insidePoly } from './geom.js?v=8';
+import { insidePoly } from './geom.js?v=9';
 
 export const rect = (w, d, x = 0, z = 0) => [[x - w / 2, z - d / 2], [x + w / 2, z - d / 2], [x + w / 2, z + d / 2], [x - w / 2, z + d / 2]];
 export const area = p => { let a = 0; for (let i = 0, j = p.length - 1; i < p.length; j = i++) a += p[j][0] * p[i][1] - p[i][0] * p[j][1]; return Math.abs(a / 2); };
@@ -46,13 +46,13 @@ const shift = (v, y) => { const r = new Float32Array(v); for (let k = 1; k < r.l
 /** Punti ogni 4 cm sulle superfici della scansione, dalla caviglia alla testa: è lì che la pista non può passare. */
 function scanHits(v, ix, y, out) {
   for (let t = 0; t < ix.length; t += 3) {
-    const a = ix[t] * 3, b = ix[t + 1] * 3, c = ix[t + 2] * 3, ya = v[a + 1] - y, yb = v[b + 1] - y, yc = v[c + 1] - y; if (Math.max(ya, yb, yc) < .18 || Math.min(ya, yb, yc) > 1.5) continue;
+    const a = ix[t] * 3, b = ix[t + 1] * 3, c = ix[t + 2] * 3, ya = v[a + 1] - y, yb = v[b + 1] - y, yc = v[c + 1] - y; if (Math.max(ya, yb, yc) < .18 || Math.min(ya, yb, yc) > 1.9) continue;
     const n = Math.min(120, Math.max(1, Math.ceil(Math.max(Math.hypot(v[b] - v[a], yb - ya, v[b + 2] - v[a + 2]), Math.hypot(v[c] - v[a], yc - ya, v[c + 2] - v[a + 2]), Math.hypot(v[c] - v[b], yc - yb, v[c + 2] - v[b + 2])) / .04)));
-    for (let i = 0; i <= n; i++) for (let j = 0; j <= n - i; j++) { const p = i / n, q = j / n, r = 1 - p - q, h = ya * r + yb * p + yc * q; if (h > .18 && h < 1.5) out.push(v[a] * r + v[b] * p + v[c] * q, v[a + 2] * r + v[b + 2] * p + v[c + 2] * q, h); }
+    for (let i = 0; i <= n; i++) for (let j = 0; j <= n - i; j++) { const p = i / n, q = j / n, r = 1 - p - q, h = ya * r + yb * p + yc * q; if (h > .18 && h < 1.9) out.push(v[a] * r + v[b] * p + v[c] * q, v[a + 2] * r + v[b + 2] * p + v[c + 2] * q, h); }
   }
 }
 /** La stessa casa vista da una pista rimpicciolita k volte. */
 export function scaled(room, k) {
   if (k === 1) return room; const P = p => p.map(q => [q[0] / k, q[1] / k]);
-  return { ...room, polys: room.polys.map(P), walls: room.walls.map(w => w.map(x => x / k)), doors: room.doors.map(d => ({ ...d, x: d.x / k, z: d.z / k, w: d.w / k })), obstacles: room.obstacles.map(o => ({ ...o, poly: P(o.poly), top: o.top / k })), meshes: room.meshes?.map(m => ({ v: m.v.map(x => x / k), i: m.i })), ceil: room.ceil / k };
+  return { ...room, polys: room.polys.map(P), walls: room.walls.map(w => w.map(x => x / k)), doors: room.doors.map(d => ({ ...d, x: d.x / k, z: d.z / k, w: d.w / k })), obstacles: room.obstacles.map(o => ({ ...o, poly: P(o.poly), top: o.top / k })), meshes: room.meshes?.map(m => ({ v: m.v.map(x => x / k), i: m.i })), ceil: room.ceil / k, base: (room.base || 0) / k };
 }

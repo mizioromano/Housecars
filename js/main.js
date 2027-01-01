@@ -1,17 +1,17 @@
 import * as THREE from 'three';
 import { OrbitControls } from '../vendor/addons/controls/OrbitControls.js';
 import { RoomEnvironment } from './../vendor/addons/environments/RoomEnvironment.js';
-import { insidePoly, distPoly } from './geom.js?v=8';
-import { SlotCar, Rival, LEVELS } from './slotcar.js?v=8';
-import { TrackMesh, SPREAD, FLY } from './trackmesh.js?v=8';
-import { CarModel, GARAGE, loadCars } from './cars.js?v=8';
-import { Crash, conePlaces, initPhysics } from './crash.js?v=8';
-import { defaultRoom, houseFromScan, scaled } from './scan.js?v=8';
-import { roomProxies, demoRoom } from './room.js?v=8';
-import { PilotSpot, CarArrow } from './spot.js?v=8';
-import { FX } from './fx.js?v=8';
-import { Sound } from './audio.js?v=8';
-import { Board, Grip, fmt } from './hud.js?v=8';
+import { insidePoly, distPoly } from './geom.js?v=9';
+import { SlotCar, Rival, LEVELS } from './slotcar.js?v=9';
+import { TrackMesh, SPREAD, FLY } from './trackmesh.js?v=9';
+import { CarModel, GARAGE, loadCars } from './cars.js?v=9';
+import { Crash, conePlaces, initPhysics } from './crash.js?v=9';
+import { defaultRoom, houseFromScan, scaled } from './scan.js?v=9';
+import { roomProxies, demoRoom } from './room.js?v=9';
+import { PilotSpot, CarArrow } from './spot.js?v=9';
+import { FX } from './fx.js?v=9';
+import { Sound } from './audio.js?v=9';
+import { Board, Grip, fmt } from './hud.js?v=9';
 
 const $ = id => document.getElementById(id), H = 1 / 240, V3 = THREE.Vector3;
 const renderer = new THREE.WebGLRenderer({ canvas: $('view'), antialias: true, alpha: true });
@@ -28,11 +28,11 @@ const demo = demoRoom(); let proxies = null, worker, jobId = 0;
 
 // ---------- pista ----------
 function askTrack(room, seed) {
-  const r = { ...room, meshes: undefined, used: G.used }, here = async () => (await import('./worker.js?v=8')).make(r, seed);
+  const r = { ...room, meshes: undefined, used: G.used }, here = async () => (await import('./worker.js?v=9')).make(r, seed);
   if (worker === false) return here();
   return new Promise(res => {
     const id = ++jobId, fail = () => { worker = false; here().then(res); }; // senza worker si calcola qui
-    try { worker ??= new Worker(new URL('./worker.js?v=8', import.meta.url), { type: 'module' }); } catch { return fail(); }
+    try { worker ??= new Worker(new URL('./worker.js?v=9', import.meta.url), { type: 'module' }); } catch { return fail(); }
     const h = e => { if (e.data.id !== id) return; worker.removeEventListener('message', h); G.why = e.data.why; res(e.data.tr); }; worker.addEventListener('message', h); worker.onerror = fail; worker.postMessage({ id, seed, room: r });
   });
 }
@@ -146,7 +146,7 @@ function xrRoom(frame) {
   if (G.asked === 1) return; if (G.T - (G.tR || 0) < .2 && G.T >= (G.tR || 0)) return; G.tR = G.T; readScan(frame); const n = scan.p.size * 1000 + scan.m.size; if (n !== G.nPl) { G.nPl = n; G.tPl = G.T; }
   if ((!scan.p.size || G.T - G.tPl < 1.2) && G.T < 5) return;
   const house = scan.p.size && houseFromScan([...scan.p.values()], meshNow(), p); if (!house && capture(renderer.xr.getSession())) return;
-  const room = house || defaultRoom(p, d); setRoom(room); world.position.set(0, room.floorY, 0); proxies.position.y = room.floorY; newTrack();
+  const room = house || defaultRoom(p, d); room.base = Math.max(.9, Math.min(1.25, p.y - room.floorY - .42)); setRoom(room); world.position.set(0, room.floorY, 0); proxies.position.y = room.floorY; newTrack();
 }
 /** Spazio senza confine: si continua a usare il pavimento come zero, ma l'origine è quella illimitata. */
 function unbind(frame) {
@@ -188,16 +188,22 @@ onReset(renderer.xr.getReferenceSpace());
 G.enterAR = enterAR;
 
 // ---------- ciclo ----------
-/** Il tabellone sta sempre in alto, sopra la linea degli occhi e inclinato verso chi guarda: la pista resta libera. */
+/** Il tabellone sta appena sopra la pista: nella direzione più sgombra, col bordo basso sopra il punto più alto che si vede lì. */
+function boardSpot(c, d) {
+  const P = [], v = new V3(), { tr, tm } = G, H = .18, WD = .24; if (tr && tm) { world.updateMatrixWorld(); for (let i = 0; i < tr.n; i += 5) { v.fromArray(tr.pos, i * 3); v.y += .07; world.localToWorld(v); const h = Math.hypot(v.x - c.x, v.z - c.z); if (h > .25) P.push([Math.atan2(v.x - c.x, v.z - c.z), Math.atan2(v.y - c.y, h)]); } }
+  const a0 = Math.atan2(d.x, d.z); let best = null; for (let o = -6; o <= 6; o++) { const a = a0 + o * .09; let e = -.02; for (const [x, y] of P) if (Math.abs(Math.atan2(Math.sin(x - a), Math.cos(x - a))) < WD) e = Math.max(e, y); const q = e + Math.abs(o) * .018; if (!best || q < best.q) best = { q, a, e }; }
+  const e = Math.min(.42, best.e + .05) + H / 2, D = 2.1; return new V3(c.x + Math.sin(best.a) * D, c.y + Math.tan(e) * D, c.z + Math.cos(best.a) * D); // H e WD: altezza e mezza larghezza apparenti, in radianti
+}
 function placeBoard(dt) {
   const xr = renderer.xr.isPresenting, m = board.mesh, cam = xr ? renderer.xr.getCamera() : camera, c = new V3().setFromMatrixPosition(cam.matrixWorld), t = new V3(); m.visible = xr || (G.play && G.cam === 'orbit');
   if (xr) {
     const d = new V3(0, 0, -1).transformDirection(cam.matrixWorld); d.y = 0; d.normalize(); const s = G.tr && G.tm && !['place', 'scan'].includes(G.state) && wpos(spot.group.position);
     if (s && Math.hypot(s.x - c.x, s.z - c.z) < 1.2) { const g = wpos(G.center); d.set(g.x - c.x, 0, g.z - c.z).normalize(); } // al posto pilota: fermo, verso la pista
-    else if (G.bd && G.bd.dot(d) > .8) d.copy(G.bd); (G.bd ??= new V3()).copy(d); // altrove segue lo sguardo solo se ci si gira parecchio
-    const y0 = G.room?.floorY || 0; t.copy(c).addScaledVector(d, 1.9); t.y = Math.max(c.y + .45, Math.min(c.y + .95, y0 + (G.room?.ceil || 2.5) - .2)); if (!G.placed) { if (G.T < .1 && G.state === 'scan') return; m.position.copy(t); G.placed = true; }
-  } else if (G.tm) t.copy(wpos(G.tm.start.pos)).y += 1; else return;
-  m.position.lerp(t, 1 - Math.exp(-dt * 3)); m.scale.setScalar(xr ? 1.25 : 1); m.rotation.set(Math.atan2(m.position.y - c.y, Math.hypot(c.x - m.position.x, c.z - m.position.z)), Math.atan2(c.x - m.position.x, c.z - m.position.z), 0, 'YXZ');
+    else if (G.bd && G.bd.dot(d) > .8) d.copy(G.bd); // altrove segue lo sguardo solo se ci si gira parecchio
+    const B = G.bs; if (!B || B.c.distanceTo(c) > .3 || B.d.dot(d) < .97 || B.tm !== G.tm || B.w !== world.position.x + world.position.z + world.position.y + world.rotation.y) G.bs = { c, d: d.clone(), tm: G.tm, w: world.position.x + world.position.z + world.position.y + world.rotation.y, p: boardSpot(c, d) };
+    (G.bd ??= new V3()).copy(d); t.copy(G.bs.p); if (!G.placed) { if (G.T < .1 && G.state === 'scan') return; m.position.copy(t); G.placed = true; }
+  } else if (G.tm) t.copy(wpos(G.tm.start.pos)).y += .7; else return;
+  m.position.lerp(t, 1 - Math.exp(-dt * 3)); m.scale.setScalar(xr ? 1.3 : 1); m.rotation.set(-Math.atan2(c.y - m.position.y, Math.hypot(c.x - m.position.x, c.z - m.position.z)), Math.atan2(c.x - m.position.x, c.z - m.position.z), 0, 'YXZ');
 }
 function refresh() {
   const xr = renderer.xr.isPresenting, S = G.state;
@@ -205,7 +211,7 @@ function refresh() {
   if (S === 'scan') board.message(G.asked === 1 ? 'SCANSIONE' : 'GUARDATI INTORNO', G.asked === 1 ? ['Segui le istruzioni del visore', 'per far conoscere la casa al gioco'] : ['Sto leggendo la tua casa…']);
   else if (S === 'place') board.message('VAI AL POSTO PILOTA', ['Mettiti sul cerchio giallo: da lì vedi la pista', `${lv}   ·   stick su e giù per cambiare`, 'La gara parte da sola   ·   A: parti da qui']);
   else if (S === 'think' && xr) board.message('CERCO IL PERCORSO', ['Provo a far passare la pista', 'tra i mobili e dalle porte…']);
-  else if (S === 'build' || S === 'undo' || S === 'think') board.message('PISTA IN ARRIVO', xr ? (G.room.guessed ? ['Casa non rilevata: uso lo spazio davanti a te', 'e non vedo i mobili. X: scansiona la casa'] : [`Stanze lette: ${G.room.polys.length}   ·   ${lv}`, G.tr?.rough && S === 'build' ? 'Scansione imprecisa: controlla gli oggetti a terra' : 'Per usarne altre: visitale, poi premi X']) : ['Alza il gas prima delle curve!']);
+  else if (S === 'build' || S === 'undo' || S === 'think') board.message('PISTA IN ARRIVO', xr ? (G.room.guessed ? ['Casa non rilevata: uso lo spazio davanti a te', 'e non vedo i mobili. X: scansiona la casa'] : [`Stanze: ${S === 'build' && G.tr ? G.tr.rooms + ' usate su ' : ''}${G.room.polys.length}${S === 'build' ? '' : ' lette'}   ·   ${lv}`, G.tr?.rough && S === 'build' ? 'Scansione imprecisa: controlla gli oggetti a terra' : 'Per usarne altre: visitale, poi premi X']) : ['Alza il gas prima delle curve!']);
   else if (S === 'finish' && G.play) { const w = G.winner; board.message(human(w.k) && G.mode === 'cpu' ? 'HAI VINTO!' : nameOf(w.k) + ' VINCE', [`Miglior giro ${fmt(G.slots[0].best)} s   ·   uscite di pista: ${G.slots[0].crashes}`, xr ? 'A: rivincita a corsie invertite' : 'Rivincita a corsie invertite', xr ? `B: nuova pista   ·   ${lv}` : 'oppure nuova pista']); }
   else if (G.slots.length) { const P = G.slots.map(s => s.car.s / G.tr.lanes[s.car.lane].len); board.race(G.slots.map((s, i) => ({ name: nameOf(i), color: s.spec.a, lap: s.car.lap + 1, last: s.last, best: s.best, lead: P[i] >= P[1 - i] })), G.laps, xr ? 'A riparti  ·  B nuova pista  ·  Y 1/2 giocatori' : 'Rilascia prima delle curve'); }
   const s = G.slots[0]; if (!xr) { const h = G.play && S === 'finish' ? (human(G.winner.k) ? 'Hai vinto!' : 'Vince il rivale') : ''; if ($('msg').dataset.k !== h) { $('msg').dataset.k = h; $('msg').innerHTML = h && `<b>${h}</b>Miglior giro ${fmt(G.slots[0].best)} s, uscite di pista: ${G.slots[0].crashes}`; } } if (!xr && s) { $('lap').textContent = `${Math.max(0, Math.min(G.laps, s.car.lap + 1))}/${G.laps}`; $('speed').textContent = (Math.abs(s.st === 'run' ? s.car.v : 0) * 3.6 * 32).toFixed(0); $('best').textContent = fmt(s.best); $('hold').style.width = Math.min(100, (s.st === 'run' ? s.car.load : 0) * 100) + '%'; $('hold').style.background = s.car.load > .9 ? '#ff2418' : s.car.load > .7 ? '#ffc400' : '#36d36b'; $('gasfill').style.height = (s.gas || 0) * 100 + '%'; }
@@ -252,7 +258,7 @@ const pad = $('gas'), mv = e => { const r = pad.getBoundingClientRect(); input.t
 navigator.xr?.isSessionSupported('immersive-ar').then(ok => { if (ok) { $('ar').hidden = false; $('hint').textContent = 'Controller in mano: poi segui il cerchio giallo a terra.'; $('flat').classList.add('second'); } }).catch(() => {});
 G.step = step; G.stopLoop = () => renderer.setAnimationLoop(null); const saved = (() => { try { return JSON.parse(localStorage.suoni || '{}'); } catch { return {}; } })(); // interruttori dei suoni
 for (const b of document.querySelectorAll('#suoni input')) { b.checked = saved[b.name] !== 0; sound.on[b.name] = +b.checked; b.onchange = () => { sound.on[b.name] = +b.checked; try { localStorage.suoni = JSON.stringify(sound.on); } catch { /* senza memoria */ } }; }
-const VER = 8; $('ver').textContent = 'Versione ' + VER; // se il browser ha in memoria una versione vecchia, passa da solo alla nuova
+const VER = 9; $('ver').textContent = 'Versione ' + VER; // se il browser ha in memoria una versione vecchia, passa da solo alla nuova
 fetch('version.json', { cache: 'no-store' }).then(r => r.json()).then(v => { if (v.v > VER && !location.search.includes('agg=' + v.v)) location.replace('?agg=' + v.v); }).catch(() => {});
 G.setLevel = setLevel; G.spot = spot; for (const b of document.querySelectorAll('#livello input')) { b.checked = +b.value === G.level; b.onchange = () => setLevel(+b.value); }
 G.newTrack = newTrack; G.swapCar = swapCar; G.restart = restart; G.camMode = camMode; G.input = input; G.sound = sound; G.resize = resize;
