@@ -1,8 +1,8 @@
 // Generatore casuale della pista. Nessuna dipendenza: gira anche in Node per le prove.
 // Unità: metri. Asse Y verso l'alto. Direzione di marcia h → (cos h, 0, sin h).
-import { insidePoly, distPoly } from './geom.js?v=10';
-import { buildSpace, pilotSpots, view } from './space.js?v=10';
-import { atlas, cover, reach, vein, relax } from './vein.js?v=10';
+import { insidePoly, distPoly } from './geom.js?v=11';
+import { buildSpace, pilotSpots, view } from './space.js?v=11';
+import { atlas, cover, reach, vein, relax } from './vein.js?v=11';
 export { insidePoly, distPoly };
 export const W = 0.2, LANE = 0.05, DECK = 0.012, CLEAR = 0.17;
 const DS = 0.03, G_MAX = 0.42, TAU = Math.PI * 2;
