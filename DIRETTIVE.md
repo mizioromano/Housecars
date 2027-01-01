@@ -7,7 +7,7 @@ Regole decise da chi ha voluto il gioco. Valgono per ogni modifica futura.
 - **La pista sta dentro la casa, non dentro una stanza.** Può estendersi su più stanze.
 - **La pista può attraversare le porte, mai i muri né i mobili.** Non passa nemmeno sopra i mobili.
 - **Tutte le stanze lette vanno usate**, corridoi e disimpegni aperti compresi: ogni nuova pista preferisce le zone non ancora usate.
-- **La pista sta a circa 60 cm da terra**, metà dell'altezza del petto di chi gioca: a terra era troppo bassa, al petto troppo alta.
+- **La pista sta ad altezza bacino** di chi gioca: a terra era troppo bassa, al petto troppo alta.
 - **Il tabellone sta appena sopra la pista**, né troppo in alto né davanti: non copre mai la vista.
 - Il posto pilota non va messo nei corridoi e nei disimpegni: lì deve passare la pista.
 - I controller mostrati in AR hanno forme morbide e armoniche, senza spigoli.

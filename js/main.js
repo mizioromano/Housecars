@@ -146,7 +146,8 @@ function xrRoom(frame) {
   if (G.asked === 1) return; if (G.T - (G.tR || 0) < .2 && G.T >= (G.tR || 0)) return; G.tR = G.T; readScan(frame); const n = scan.p.size * 1000 + scan.m.size; if (n !== G.nPl) { G.nPl = n; G.tPl = G.T; }
   if ((!scan.p.size || G.T - G.tPl < 1.2) && G.T < 5) return;
   const house = scan.p.size && houseFromScan([...scan.p.values()], meshNow(), p); if (!house && capture(renderer.xr.getSession())) return;
-  const room = house || defaultRoom(p, d); room.base = Math.max(.48, Math.min(.64, (p.y - room.floorY - .42) / 2)); setRoom(room); world.position.set(0, room.floorY, 0); proxies.position.y = room.floorY; newTrack();
+  // pista ad altezza bacino di chi gioca
+  const room = house || defaultRoom(p, d); room.base = Math.max(.7, Math.min(1, (p.y - room.floorY) * .54)); setRoom(room); world.position.set(0, room.floorY, 0); proxies.position.y = room.floorY; newTrack();
 }
 /** Spazio senza confine: si continua a usare il pavimento come zero, ma l'origine è quella illimitata. */
 function unbind(frame) {
