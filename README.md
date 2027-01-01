@@ -8,7 +8,7 @@ Le regole decise per il gioco sono in [DIRETTIVE.md](DIRETTIVE.md).
 
 ## Come comincia
 1. Scegli la difficoltà del rivale (Facile, Media, Difficile) ed entra in AR.
-2. La prima volta il gioco prende la mappa della casa dal Quest e la conserva nel browser; dalle volte dopo parte subito da quella (`js/map.js`). Se non ne conosce nessuna, apre da solo la scansione del visore. Per far passare la pista in più stanze, ogni stanza va scansionata nelle impostazioni del Quest; se una manca all'appello, entraci e premi X.
+2. La prima volta il gioco prende la mappa della casa dal Quest e la conserva nel browser; dalle volte dopo parte subito da quella (`js/map.js`) e capisce da solo in che stanza ti trovi (`js/align.js`). Se non ne conosce nessuna, apre da solo la scansione del visore. Per far passare la pista in più stanze, ogni stanza va scansionata nelle impostazioni del Quest; se una manca all'appello, entraci e premi X.
 3. Raggiungi il cerchio giallo a terra, il posto pilota: la gara parte da sola.
 
 ## Comandi sul Quest

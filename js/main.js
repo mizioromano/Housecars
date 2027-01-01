@@ -1,18 +1,19 @@
 import * as THREE from 'three';
 import { OrbitControls } from '../vendor/addons/controls/OrbitControls.js';
 import { RoomEnvironment } from './../vendor/addons/environments/RoomEnvironment.js';
-import { insidePoly, distPoly } from './geom.js?v=11';
-import { SlotCar, Rival, LEVELS } from './slotcar.js?v=11';
-import { TrackMesh, SPREAD, FLY } from './trackmesh.js?v=11';
-import { CarModel, GARAGE, loadCars } from './cars.js?v=11';
-import { Crash, conePlaces, initPhysics } from './crash.js?v=11';
-import { defaultRoom, houseFromScan, scaled } from './scan.js?v=11';
-import { roomProxies, demoRoom } from './room.js?v=11';
-import { PilotSpot, CarArrow } from './spot.js?v=11';
-import { HouseMap } from './map.js?v=11';
-import { FX } from './fx.js?v=11';
-import { Sound } from './audio.js?v=11';
-import { Board, Grip, fmt } from './hud.js?v=11';
+import { insidePoly, distPoly } from './geom.js?v=12';
+import { SlotCar, Rival, LEVELS } from './slotcar.js?v=12';
+import { TrackMesh, SPREAD, FLY } from './trackmesh.js?v=12';
+import { CarModel, GARAGE, loadCars } from './cars.js?v=12';
+import { Crash, conePlaces, initPhysics } from './crash.js?v=12';
+import { defaultRoom, houseFromScan, scaled } from './scan.js?v=12';
+import { roomProxies, demoRoom } from './room.js?v=12';
+import { PilotSpot, CarArrow } from './spot.js?v=12';
+import { HouseMap, matrix } from './map.js?v=12';
+import { locate } from './align.js?v=12';
+import { FX } from './fx.js?v=12';
+import { Sound } from './audio.js?v=12';
+import { Board, Grip, fmt } from './hud.js?v=12';
 
 const $ = id => document.getElementById(id), H = 1 / 240, V3 = THREE.Vector3;
 const renderer = new THREE.WebGLRenderer({ canvas: $('view'), antialias: true, alpha: true });
@@ -29,11 +30,11 @@ const demo = demoRoom(); let proxies = null, worker, jobId = 0;
 
 // ---------- pista ----------
 function askTrack(room, seed) {
-  const r = { ...room, meshes: undefined, used: G.used }, here = async () => (await import('./worker.js?v=11')).make(r, seed);
+  const r = { ...room, meshes: undefined, used: G.used }, here = async () => (await import('./worker.js?v=12')).make(r, seed);
   if (worker === false) return here();
   return new Promise(res => {
     const id = ++jobId, fail = () => { worker = false; here().then(res); }; // senza worker si calcola qui
-    try { worker ??= new Worker(new URL('./worker.js?v=11', import.meta.url), { type: 'module' }); } catch { return fail(); }
+    try { worker ??= new Worker(new URL('./worker.js?v=12', import.meta.url), { type: 'module' }); } catch { return fail(); }
     const h = e => { if (e.data.id !== id) return; worker.removeEventListener('message', h); G.why = e.data.why; res(e.data.tr); }; worker.addEventListener('message', h); worker.onerror = fail; worker.postMessage({ id, seed, room: r });
   });
 }
@@ -126,7 +127,6 @@ const grips = {}; for (let i = 0; i < 2; i++) { const g = renderer.xr.getControl
 const scan = { p: new Map(), m: new Map() }, map = G.map = new HouseMap();
 function readScan(frame) {
   const rs = renderer.xr.getReferenceSpace(), a = new V3(), pose = s => { const o = frame.getPose(s, rs); return o && new THREE.Matrix4().fromArray(o.transform.matrix); };
-  map.seed(frame, rs, scan);
   const put = (map, k, q) => { if (!map.has(k)) for (const [o, r] of map) if (r.label === q.label && r.c.distanceTo(q.c) < .25 && !q.live.has(o)) { map.delete(o); break; } map.set(k, q); }; // lo stesso oggetto riletto sostituisce il vecchio
   try {
     const live = frame.detectedPlanes || new Set(); for (const p of live) { const M = pose(p.planeSpace); if (!M) continue; const points = Array.from(p.polygon, v => a.set(v.x, v.y, v.z).applyMatrix4(M).toArray()), c = new V3(); points.forEach(v => c.add(a.fromArray(v))); put(scan.p, p, { label: (p.semanticLabel || '').toLowerCase(), orientation: p.orientation, points, c: c.divideScalar(points.length), live }); }
@@ -136,6 +136,7 @@ function readScan(frame) {
       if (!q || q.t !== m.lastChangedTime) { const v = new Float32Array(m.vertices), mid = new V3(); for (let i = 0; i < v.length; i += 3) mid.add(a.fromArray(v, i)); q = { label: (m.semanticLabel || '').toLowerCase(), v, i: new Uint32Array(m.indices), mid: mid.divideScalar(v.length / 3 || 1), t: m.lastChangedTime }; }
       q.M = M; q.c = q.mid.clone().applyMatrix4(M); q.live = live; put(scan.m, m, q); } // la posizione si aggiorna a ogni lettura: il visore la corregge mentre si orienta
   } catch { /* funzione facoltativa */ }
+  map.seed(frame, rs, scan); // in che punto della casa siamo
 }
 const meshNow = () => [...scan.m.values()].map(q => { const v = new Float32Array(q.v), a = new V3(); for (let i = 0; i < v.length; i += 3) a.fromArray(v, i).applyMatrix4(q.M).toArray(v, i); return { label: q.label, v, i: q.i }; });
 /** Apre la scansione del visore (una sola volta per sessione). */
@@ -144,10 +145,10 @@ function capture(ses) {
   ses.initiateRoomCapture().catch(() => {}).then(() => { G.asked = 2; G.T = 0; }); return true;
 }
 function xrRoom(frame) {
-  if (G.ub && !G.free) return; const cam = renderer.xr.getCamera(), p = new V3().setFromMatrixPosition(cam.matrixWorld), d = new V3(0, 0, -1).transformDirection(cam.matrixWorld); d.y = 0; d.normalize();
+  const cam = renderer.xr.getCamera(), p = new V3().setFromMatrixPosition(cam.matrixWorld), d = new V3(0, 0, -1).transformDirection(cam.matrixWorld); d.y = 0; d.normalize();
   if (G.asked === 1) return; if (G.T - (G.tR || 0) < .2 && G.T >= (G.tR || 0)) return; G.tR = G.T; readScan(frame); const n = scan.p.size * 1000 + scan.m.size; if (n !== G.nPl) { G.nPl = n; G.tPl = G.T; }
-  if (!map.seeded && (map.wait && G.T < 3 || (!scan.p.size || G.T - G.tPl < 1.2) && G.T < 5)) return; map.wait &&= G.T < 3; // con la mappa in memoria si parte subito
-  const house = houseNow(p); if (!house && capture(renderer.xr.getSession())) return; useRoom(house || defaultRoom(p, d), p); newTrack();
+  if (!map.seeded && (map.wait && G.T < 4 || (!scan.p.size || G.T - G.tPl < 1.2) && G.T < 5)) return; map.wait &&= G.T < 4; // con la mappa in memoria si parte subito
+  const house = houseNow(p); if (!house && capture(renderer.xr.getSession())) return; useRoom(house || { ...defaultRoom(p, d), floorY: p.y > .9 ? 0 : p.y - 1.6 }, p); newTrack(); // senza mappa: se lo zero è all'altezza degli occhi, il pavimento si stima
 }
 const houseNow = p => { G.nRoom = scan.p.size * 1000 + scan.m.size; return scan.p.size ? houseFromScan([...scan.p.values()], meshNow(), p) : null; };
 /** La pista sta ad altezza bacino di chi gioca. */
@@ -157,15 +158,12 @@ function nextTrack() {
   if (G.busy || G.state === 'scan') return; const p = new V3().setFromMatrixPosition(renderer.xr.getCamera().matrixWorld); let h = null; if (scan.p.size) { map.clean(scan); h = houseNow(p); }
   if (h) { clearCars(); G.tm?.dispose(); G.tm = null; G.cones?.removeFromParent(); useRoom(h, p); } newTrack();
 }
-/** Spazio senza confine: si continua a usare il pavimento come zero, ma l'origine è quella illimitata. */
-function unbind(frame) {
-  if (!G.ub || G.free) return; const o = frame.getPose(renderer.xr.getReferenceSpace(), G.ub); if (!o) { if (G.T > 3) G.ub = null; return; }
-  const free = G.ub.getOffsetReferenceSpace(o.transform); G.free = true; renderer.xr.setReferenceSpace(free); onReset(G.ub);
+/** Il visore ha corretto l'origine: le letture vecchie non valgono più, la pista si rimette al suo posto appena si riconosce la casa. */
+const onReset = sp => sp.addEventListener?.('reset', () => { if (sp !== renderer.xr.getReferenceSpace()) return; if (!G.snap && scan.p.size) G.snap = [...scan.p.values()]; scan.p.clear(); scan.m.clear(); G.used = []; map.seeded = false; map.wait = !!map.saved; });
+function realign() {
+  const live = G.snap && [...scan.p.values()].filter(q => !q.old), at = live?.length && locate(G.snap, live); if (!at) return; G.snap = null; const m = matrix(at.T);
+  for (const o of [world, proxies]) if (o) { const k = o.scale.x, y = o.rotation.y; o.position.applyMatrix4(m); o.rotation.set(0, y + Math.atan2(at.T.s, at.T.c), 0); o.scale.setScalar(k); } G.bs = null; aimSun();
 }
-const onReset = sp => sp.addEventListener?.('reset', e => {
-  if (sp !== (G.free ? G.ub : renderer.xr.getReferenceSpace())) return; scan.p.clear(); scan.m.clear(); G.used = []; if (map.saved && map.anchor) { map.seeded = false; map.wait = true; } if (!e.transform || G.free) return; // le posizioni lette prima non valgono più
-  const m = new THREE.Matrix4().fromArray(e.transform.inverse.matrix); for (const o of [world, proxies]) if (o) { const s = o.scale.x; o.updateMatrix(); o.applyMatrix4(m); o.rotation.set(0, new THREE.Euler().setFromQuaternion(o.quaternion, 'YXZ').y, 0); o.scale.setScalar(s); } aimSun();
-});
 function setRoom(room) { G.room = room; world.position.set(0, 0, 0); world.rotation.set(0, 0, 0); world.scale.setScalar(1); proxies?.removeFromParent(); proxies = null; spot.hide(); demo.group.removeFromParent(); if (renderer.xr.isPresenting) scene.add(proxies = roomProxies(room)); else scene.add(demo.group); }
 function pollXR(frame, dt) {
   const ses = renderer.xr.getSession(); input.xr.left = input.xr.right = 0;
@@ -186,10 +184,14 @@ function pollXR(frame, dt) {
 }
 async function enterAR() {
   try {
-    sound.start(); const s = await navigator.xr.requestSession('immersive-ar', { requiredFeatures: ['local-floor'], optionalFeatures: ['anchors', 'unbounded', 'plane-detection', 'mesh-detection'] });
-    s.addEventListener('end', () => { document.body.classList.remove('xr'); sound.hush(); G.play = false; clearCars(); G.tm?.dispose(); G.tm = null; G.cones?.removeFromParent(); G.job++; G.busy = false; setRoom(demo.room); newTrack(); });
-    G.ub = null; G.free = false; s.requestReferenceSpace('unbounded').then(u => G.ub = u).catch(() => {}); await renderer.xr.setSession(s); renderer.xr.setFoveation(.4); document.body.classList.add('xr');
-onReset(renderer.xr.getReferenceSpace());
+    // Niente confine: la sessione usa solo lo spazio illimitato. Se si chiede anche 'local-floor', il Quest può rimettere il confine: resta solo come ripiego.
+    sound.start(); const ask = (req, opt) => navigator.xr.requestSession('immersive-ar', { requiredFeatures: req, optionalFeatures: [...opt, 'anchors', 'plane-detection', 'mesh-detection'] });
+    let s; try { s = await ask(['unbounded'], []); } catch { s = await ask(['local-floor'], ['unbounded']); }
+    G.free = await s.requestReferenceSpace('unbounded').then(() => true, () => false); if (!G.free) await s.requestReferenceSpace('local-floor').catch(() => { throw Error('il visore non concede uno spazio in cui muoversi'); });
+    renderer.xr.setReferenceSpaceType(G.free ? 'unbounded' : 'local-floor'); G.snap = null;
+    s.addEventListener('end', () => { memo('diario', `Ultima partita in AR: spazio senza confine ${G.free ? 'concesso' : 'negato'}, mappa di ${G.room?.polys?.length || 0} stanze, posizione ${map.how || 'letta dal visore'}`); diary(); document.body.classList.remove('xr'); sound.hush(); G.play = false; clearCars(); G.tm?.dispose(); G.tm = null; G.cones?.removeFromParent(); G.job++; G.busy = false; setRoom(demo.room); newTrack(); });
+    await renderer.xr.setSession(s); renderer.xr.setFoveation(.4); document.body.classList.add('xr');
+    onReset(renderer.xr.getReferenceSpace());
     if (s.supportedFrameRates && s.updateTargetFrameRate) { const r = [...s.supportedFrameRates]; s.updateTargetFrameRate(r.includes(90) ? 90 : Math.max(...r)).catch(() => {}); } G.slow = 0;
     clearCars(); G.tm?.dispose(); G.tm = null; G.cones?.removeFromParent(); demo.group.removeFromParent(); G.play = true; G.nPl = 0; G.asked = G.rescan = 0; scan.p.clear(); scan.m.clear(); map.begin(s); G.base = null; G.used = []; G.state = 'scan'; G.T = 0; G.placed = false; G.job++; G.busy = false;
   } catch (e) { $('hint').textContent = 'Non riesco ad aprire la realtà aumentata: ' + e.message; }
@@ -228,7 +230,7 @@ function refresh() {
 let last = 0, tick = 0;
 function loop(now, frame) {
   const raw = (now - last) / 1000; last = now; const dt = Math.min(.05, Math.max(0, raw)), xr = renderer.xr.isPresenting; G.T += dt; G.time = (G.time || 0) + (G.state === 'race' || G.state === 'finish' ? dt : 0);
-  if (xr && frame) { if (raw > .0127 && G.state === 'race') G.slow++; else G.slow = Math.max(0, G.slow - .5); if (G.slow > 90) { G.slow = -1e9; const s = renderer.xr.getSession(); s.supportedFrameRates?.includes?.(72) && s.updateTargetFrameRate(72).catch(() => {}); } unbind(frame); pollXR(frame, dt); if (G.T0 !== (G.T0 = Math.floor(now / 1500)) && G.state !== 'scan') { readScan(frame); if (G.state !== 'race' && !G.busy && G.room) map.save(frame, renderer.xr.getReferenceSpace(), scan, renderer.xr.getCamera().position, G.room.floorY); } if (G.state === 'scan' && !G.busy) xrRoom(frame); } else pollFlat(dt);
+  if (xr && frame) { if (raw > .0127 && G.state === 'race') G.slow++; else G.slow = Math.max(0, G.slow - .5); if (G.slow > 90) { G.slow = -1e9; const s = renderer.xr.getSession(); s.supportedFrameRates?.includes?.(72) && s.updateTargetFrameRate(72).catch(() => {}); } pollXR(frame, dt); if (G.T0 !== (G.T0 = Math.floor(now / 1500)) && G.state !== 'scan') { readScan(frame); realign(); if (G.state !== 'race' && !G.busy && G.room) map.save(frame, renderer.xr.getReferenceSpace(), scan, renderer.xr.getCamera().position, G.room.floorY); } if (G.state === 'scan' && !G.busy) xrRoom(frame); } else pollFlat(dt);
   step(dt); placeBoard(dt); if (now - tick > 120) { tick = now; refresh(); }
   for (const [h, g] of Object.entries(grips)) { const s = G.slots[h === 'left' && G.mode === 'duo' ? 1 : 0]; g.set(input.xr[h], s && s.st === 'run' ? s.car.load : 0); }
   { const s = G.slots[0], c = xr ? renderer.xr.getCamera() : camera; arrow.set(G.play && s && s.st === 'run' && G.cam !== 'chase' ? wpos(s.model.group.position) : null, c, s?.spec.a, now); }
@@ -267,7 +269,7 @@ const pad = $('gas'), mv = e => { const r = pad.getBoundingClientRect(); input.t
 navigator.xr?.isSessionSupported('immersive-ar').then(ok => { if (ok) { $('ar').hidden = false; $('hint').textContent = 'Controller in mano: poi segui il cerchio giallo a terra.'; $('flat').classList.add('second'); } }).catch(() => {});
 G.step = step; G.stopLoop = () => renderer.setAnimationLoop(null); const saved = (() => { try { return JSON.parse(localStorage.suoni || '{}'); } catch { return {}; } })(); // interruttori dei suoni
 for (const b of document.querySelectorAll('#suoni input')) { b.checked = saved[b.name] !== 0; sound.on[b.name] = +b.checked; b.onchange = () => { sound.on[b.name] = +b.checked; try { localStorage.suoni = JSON.stringify(sound.on); } catch { /* senza memoria */ } }; }
-const VER = 11; $('ver').textContent = 'Versione ' + VER; // se il browser ha in memoria una versione vecchia, passa da solo alla nuova
+const VER = 12; function diary() { $('ver').textContent = `Versione ${VER}. ${memo('diario') || ''}`; } diary(); // se il browser ha in memoria una versione vecchia, passa da solo alla nuova
 fetch('version.json', { cache: 'no-store' }).then(r => r.json()).then(v => { if (v.v > VER && !location.search.includes('agg=' + v.v)) location.replace('?agg=' + v.v); }).catch(() => {});
 G.setLevel = setLevel; G.spot = spot; for (const b of document.querySelectorAll('#livello input')) { b.checked = +b.value === G.level; b.onchange = () => setLevel(+b.value); }
 G.newTrack = newTrack; G.swapCar = swapCar; G.restart = restart; G.camMode = camMode; G.input = input; G.sound = sound; G.resize = resize;

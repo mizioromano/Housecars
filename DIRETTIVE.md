@@ -23,4 +23,4 @@ Regole decise da chi ha voluto il gioco. Valgono per ogni modifica futura.
 - Solo registrazioni vere: ferro che striscia e un ingranaggio leggero di sottofondo. Niente suoni sintetici, niente ticchettii.
 
 ## Nota tecnica sul confine
-Una pagina web non ha un comando per spegnere il confine: può solo chiedere lo spazio `unbounded`, e sul Quest 3 chi lo ha provato riferisce che il confine sparisce. Se il visore non lo concede, il gioco ripiega su `local-floor` e il confine resta quello delle impostazioni del Quest.
+Una pagina web non ha un comando per spegnere il confine. Può chiedere una sessione nello spazio `unbounded` e basta: il gioco lo chiede come requisito e non apre `local-floor`, che resta solo come ripiego se il visore rifiuta. Anche il pavimento si ricava dalla mappa, non da `local-floor`. Nella pagina iniziale, sotto "Suoni", si legge se l'ultima volta lo spazio è stato concesso.
