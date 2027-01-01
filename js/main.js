@@ -1,17 +1,17 @@
 import * as THREE from 'three';
 import { OrbitControls } from '../vendor/addons/controls/OrbitControls.js';
 import { RoomEnvironment } from './../vendor/addons/environments/RoomEnvironment.js';
-import { insidePoly, distPoly } from './geom.js?v=9';
-import { SlotCar, Rival, LEVELS } from './slotcar.js?v=9';
-import { TrackMesh, SPREAD, FLY } from './trackmesh.js?v=9';
-import { CarModel, GARAGE, loadCars } from './cars.js?v=9';
-import { Crash, conePlaces, initPhysics } from './crash.js?v=9';
-import { defaultRoom, houseFromScan, scaled } from './scan.js?v=9';
-import { roomProxies, demoRoom } from './room.js?v=9';
-import { PilotSpot, CarArrow } from './spot.js?v=9';
-import { FX } from './fx.js?v=9';
-import { Sound } from './audio.js?v=9';
-import { Board, Grip, fmt } from './hud.js?v=9';
+import { insidePoly, distPoly } from './geom.js?v=10';
+import { SlotCar, Rival, LEVELS } from './slotcar.js?v=10';
+import { TrackMesh, SPREAD, FLY } from './trackmesh.js?v=10';
+import { CarModel, GARAGE, loadCars } from './cars.js?v=10';
+import { Crash, conePlaces, initPhysics } from './crash.js?v=10';
+import { defaultRoom, houseFromScan, scaled } from './scan.js?v=10';
+import { roomProxies, demoRoom } from './room.js?v=10';
+import { PilotSpot, CarArrow } from './spot.js?v=10';
+import { FX } from './fx.js?v=10';
+import { Sound } from './audio.js?v=10';
+import { Board, Grip, fmt } from './hud.js?v=10';
 
 const $ = id => document.getElementById(id), H = 1 / 240, V3 = THREE.Vector3;
 const renderer = new THREE.WebGLRenderer({ canvas: $('view'), antialias: true, alpha: true });
@@ -28,11 +28,11 @@ const demo = demoRoom(); let proxies = null, worker, jobId = 0;
 
 // ---------- pista ----------
 function askTrack(room, seed) {
-  const r = { ...room, meshes: undefined, used: G.used }, here = async () => (await import('./worker.js?v=9')).make(r, seed);
+  const r = { ...room, meshes: undefined, used: G.used }, here = async () => (await import('./worker.js?v=10')).make(r, seed);
   if (worker === false) return here();
   return new Promise(res => {
     const id = ++jobId, fail = () => { worker = false; here().then(res); }; // senza worker si calcola qui
-    try { worker ??= new Worker(new URL('./worker.js?v=9', import.meta.url), { type: 'module' }); } catch { return fail(); }
+    try { worker ??= new Worker(new URL('./worker.js?v=10', import.meta.url), { type: 'module' }); } catch { return fail(); }
     const h = e => { if (e.data.id !== id) return; worker.removeEventListener('message', h); G.why = e.data.why; res(e.data.tr); }; worker.addEventListener('message', h); worker.onerror = fail; worker.postMessage({ id, seed, room: r });
   });
 }
@@ -146,7 +146,7 @@ function xrRoom(frame) {
   if (G.asked === 1) return; if (G.T - (G.tR || 0) < .2 && G.T >= (G.tR || 0)) return; G.tR = G.T; readScan(frame); const n = scan.p.size * 1000 + scan.m.size; if (n !== G.nPl) { G.nPl = n; G.tPl = G.T; }
   if ((!scan.p.size || G.T - G.tPl < 1.2) && G.T < 5) return;
   const house = scan.p.size && houseFromScan([...scan.p.values()], meshNow(), p); if (!house && capture(renderer.xr.getSession())) return;
-  const room = house || defaultRoom(p, d); room.base = Math.max(.9, Math.min(1.25, p.y - room.floorY - .42)); setRoom(room); world.position.set(0, room.floorY, 0); proxies.position.y = room.floorY; newTrack();
+  const room = house || defaultRoom(p, d); room.base = Math.max(.48, Math.min(.64, (p.y - room.floorY - .42) / 2)); setRoom(room); world.position.set(0, room.floorY, 0); proxies.position.y = room.floorY; newTrack();
 }
 /** Spazio senza confine: si continua a usare il pavimento come zero, ma l'origine è quella illimitata. */
 function unbind(frame) {
@@ -258,7 +258,7 @@ const pad = $('gas'), mv = e => { const r = pad.getBoundingClientRect(); input.t
 navigator.xr?.isSessionSupported('immersive-ar').then(ok => { if (ok) { $('ar').hidden = false; $('hint').textContent = 'Controller in mano: poi segui il cerchio giallo a terra.'; $('flat').classList.add('second'); } }).catch(() => {});
 G.step = step; G.stopLoop = () => renderer.setAnimationLoop(null); const saved = (() => { try { return JSON.parse(localStorage.suoni || '{}'); } catch { return {}; } })(); // interruttori dei suoni
 for (const b of document.querySelectorAll('#suoni input')) { b.checked = saved[b.name] !== 0; sound.on[b.name] = +b.checked; b.onchange = () => { sound.on[b.name] = +b.checked; try { localStorage.suoni = JSON.stringify(sound.on); } catch { /* senza memoria */ } }; }
-const VER = 9; $('ver').textContent = 'Versione ' + VER; // se il browser ha in memoria una versione vecchia, passa da solo alla nuova
+const VER = 10; $('ver').textContent = 'Versione ' + VER; // se il browser ha in memoria una versione vecchia, passa da solo alla nuova
 fetch('version.json', { cache: 'no-store' }).then(r => r.json()).then(v => { if (v.v > VER && !location.search.includes('agg=' + v.v)) location.replace('?agg=' + v.v); }).catch(() => {});
 G.setLevel = setLevel; G.spot = spot; for (const b of document.querySelectorAll('#livello input')) { b.checked = +b.value === G.level; b.onchange = () => setLevel(+b.value); }
 G.newTrack = newTrack; G.swapCar = swapCar; G.restart = restart; G.camMode = camMode; G.input = input; G.sound = sound; G.resize = resize;

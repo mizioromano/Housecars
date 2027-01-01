@@ -1,6 +1,6 @@
 // La casa: vera (piani e superfici rilevati dal Quest) o simulata per l'anteprima su schermo.
 import * as THREE from 'three';
-import { rect } from './scan.js?v=9';
+import { rect } from './scan.js?v=10';
 
 /** Occlusori invisibili dei mobili + superfici che ricevono le ombre (solo in AR). */
 export function roomProxies(room) {

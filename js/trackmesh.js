@@ -1,7 +1,7 @@
 // Dalla pista matematica alla plastica: piano con slot e rotaie, cordoli, guard-rail, piloni, neon, portale.
 // Tutta la pista sta in tre mesh; il montaggio dei pezzi avviene nel vertex shader (nessun costo per la CPU).
 import * as THREE from 'three';
-import { W, LANE, DECK, makeRng } from './track.js?v=9';
+import { W, LANE, DECK, makeRng } from './track.js?v=10';
 
 export const SPREAD = 4.4, FLY = .95;
 
@@ -102,7 +102,7 @@ export class TrackMesh {
     const column = (x, y0, y1, z, col, pc) => { if (y1 - y0 < .012) return; trim.geo(cyl, M.compose(new THREE.Vector3(x, (y0 + y1) / 2, z), q.identity(), new THREE.Vector3(1, y1 - y0, 1)), col, pc); trim.geo(base, M.makeTranslation(x, y0 + .004, z), pylD, pc); };
     const beam = (a, b, t, col, pc) => { const d = b.clone().sub(a), l = d.length(); trim.geo(bar, M.compose(a.clone().add(b).multiplyScalar(.5), q.setFromUnitVectors(up, d.normalize()), new THREE.Vector3(t, l, t)), col, pc); };
     const free = (x, z, y, i) => { for (let j = 0; j < n; j += 2) if (pos[j * 3 + 1] < y - .06 && Math.hypot(pos[j * 3] - x, pos[j * 3 + 2] - z) < w + .025) return false; return true; };
-    const tall = (room.base || 0) > .5; // pista alta: pochi piloni, per non fare una foresta
+    const tall = (room.base || 0) > .3; // pista alta: pochi piloni, per non fare una foresta
     for (let i = 0, last = -99; i < n; i++) {
       const a = i * 3; if ((i - last) * tr.ds < (tall ? .6 : .27) || tr.loop[i] || U[a + 1] < .5) continue;
       const pc = { ...pieceOf(i) }; pc.t = Math.max(0, pc.t - .3); const e = [-1, 1].map(s => new THREE.Vector3(...pt(i, s * .062, -DECK - .006)));

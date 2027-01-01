@@ -14,7 +14,7 @@ function home(R, dens, noise) { // cucina, corridoio, soggiorno, camera: pavimen
   P.push(ver([1.86, -.4], [1.86, .4], 'door', 2.05), ver([3.08, -1], [3.08, -.2], 'door', 2.05), ver([3.08, 1.4], [3.08, 2.2], 'door', 2.05)); return { P, G };
 }
 let bad = 0; for (const [dens, noise] of [[.25, .01], [.4, .02], [.5, .035], [.6, .05]]) {
-  if (only && +only !== dens) continue; const out = []; for (let s = 1; s <= N; s++) { const R = makeRng(s * 31 + dens * 100), { P, G } = home(R, dens, noise), p = { x: .2, z: .2 }, h = houseFromScan(P, [{ label: 'global mesh', v: Float32Array.from(G.v), i: Uint32Array.from(G.i) }], p), t = Date.now(), tr = make({ ...h, base: 1.15, meshes: undefined }, s); if (!tr) { bad++; out.push('NO'); continue; }
+  if (only && +only !== dens) continue; const out = []; for (let s = 1; s <= N; s++) { const R = makeRng(s * 31 + dens * 100), { P, G } = home(R, dens, noise), p = { x: .2, z: .2 }, h = houseFromScan(P, [{ label: 'global mesh', v: Float32Array.from(G.v), i: Uint32Array.from(G.i) }], p), t = Date.now(), tr = make({ ...h, base: .6, meshes: undefined }, s); if (!tr) { bad++; out.push('NO'); continue; }
     for (let i = 0; i < tr.n; i++) if (h.obstacles.some(o => insidePoly(tr.pos[i * 3] * tr.scale, tr.pos[i * 3 + 2] * tr.scale, o.poly))) { bad++; out.push('TOCCA'); break; } out.push(`${tr.rooms} di ${reach(atlas(buildSpace({ ...h })), .6)}st ${(tr.len * tr.scale).toFixed(1)}m x${tr.scale}${tr.rough ? ' senza mesh' : ''} ${((Date.now() - t) / 1000).toFixed(1)}s`); }
   console.log('ingombro', dens, 'rumore', noise, '|', out.join(' | '));
 }
