@@ -15,20 +15,22 @@ const EYE = 'vec3 eye(){return -(transpose(mat3(viewMatrix))*viewMatrix[3].xyz);
 export const OUT = 'void esci(vec3 c,float a){gl_FragColor=vec4(c/max(a,.001),1.);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\ngl_FragColor=vec4(gl_FragColor.rgb*a,a);}';
 
 const BLOB = [[0, 0, 0, .78], [.44, -.12, .08, .60], [-.44, -.14, -.06, .60], [.2, .30, -.1, .54], [-.24, .24, .12, .56], [.02, -.10, .34, .56]];
+/** Precisione di tutte le nuvole, da 1 in giù: il gioco la abbassa se il visore non tiene il passo. */
+export const FINE = { value: 1 };
 export class Clouds {
   /** n: quante nuvole; passi: precisione; seme: nuvole diverse. */
   constructor(n, { steps = 16, grain = 34, thick = 5.5 } = {}) {
-    const U = this.u = { uN: { value: noiseTex() }, uT: { value: Math.random() * 50 }, uDark: { value: 0 }, uGlow: { value: 0 }, uLp: { value: new V() }, uLean: { value: new V() }, uB: { value: BLOB.map(b => new THREE.Vector4(...b)) } };
+    const U = this.u = { uF: FINE, uN: { value: noiseTex() }, uT: { value: Math.random() * 50 }, uDark: { value: 0 }, uGlow: { value: 0 }, uLp: { value: new V() }, uLean: { value: new V() }, uB: { value: BLOB.map(b => new THREE.Vector4(...b)) } };
     const mat = new THREE.ShaderMaterial({ uniforms: U, transparent: true, depthWrite: false, premultipliedAlpha: true,
       vertexShader: `varying vec3 vP,vO,vS;varying float vK,vF;${EYE}
 void main(){mat4 M=modelMatrix*instanceMatrix;vec3 e=eye();vP=position;vO=(inverse(M)*vec4(e,1.)).xyz;vS=vec3(length(instanceMatrix[0].xyz),length(instanceMatrix[1].xyz),length(instanceMatrix[2].xyz));vK=fract(float(gl_InstanceID)*.381)*40.;
 float d=distance(e,M[3].xyz);vF=smoothstep(.28,.55,d);gl_Position=projectionMatrix*viewMatrix*M*vec4(position,1.);}`,
-      fragmentShader: `varying vec3 vP,vO,vS;varying float vK,vF;uniform float uT,uDark,uGlow;uniform vec3 uLp,uLean;uniform vec4 uB[6];${NOISE}${OUT}
+      fragmentShader: `varying vec3 vP,vO,vS;varying float vK,vF;uniform float uT,uDark,uGlow,uF;uniform vec3 uLp,uLean;uniform vec4 uB[6];${NOISE}${OUT}
 float dens(vec3 q){float e=1.-dot(q,q);if(e<=0.)return 0.;vec3 w=q-uLean*(q.y+.25);if(w.y<-.12)w.y=-.12+(w.y+.12)*1.7;float f=0.;for(int i=0;i<6;i++){vec3 d=(w-uB[i].xyz)/uB[i].w;float k=max(0.,1.-dot(d,d));f+=k*k;}if(f<=.02)return 0.;
 vec3 x=q*vS*${grain.toFixed(1)}+vK;float n=noise(x+vec3(0.,-uT*.55,uT*.2))*.62+noise(x*2.4+vec3(uT*.3,-uT*1.1,0.))*.38;return clamp((f*.9+(n-.60)*1.5)*1.6,0.,1.)*smoothstep(0.,.22,e);}
-void main(){if(vF<=.01)discard;vec3 d=normalize(vP-vO);float b=dot(vO,d),c=dot(vO,vO)-1.,h=b*b-c;if(h<=0.)discard;h=sqrt(h);float t=max(0.,-b-h),s=(-b+h-t)/${steps.toFixed(1)};t+=s*.5;
+void main(){if(vF<=.01)discard;vec3 d=normalize(vP-vO);float b=dot(vO,d),c=dot(vO,vO)-1.,h=b*b-c;if(h<=0.)discard;h=sqrt(h);float t=max(0.,-b-h),nP=floor(${steps.toFixed(1)}*uF),s=(-b+h-t)/nP;t+=s*.5;
 vec3 L=normalize(vec3(.45,.8,.4)),C=vec3(0.);float a=0.;vec3 chi=mix(vec3(1.02,1.,.97),vec3(.20,.23,.31),uDark),scu=mix(vec3(.36,.43,.55),vec3(.016,.021,.036),uDark);
-for(int i=0;i<${steps};i++){vec3 p=vO+d*t;float n=dens(p);if(n>.01){float o=dens(p+L*.2)+.6*dens(p+L*.42);vec3 k=mix(scu,chi,exp(-o*1.5)*(.55+.45*smoothstep(-.6,.7,p.y)));vec3 g=(p-uLp)*vec3(1.,.8,1.);k+=vec3(.50,.68,1.)*uGlow*exp(-dot(g,g)*9.)*(.35+.65*n);float q=1.-exp(-n*s*${thick.toFixed(1)});C+=(1.-a)*q*k;a+=(1.-a)*q;if(a>.97)break;}t+=s;}
+for(int i=0;i<${steps};i++){if(float(i)>=nP)break;vec3 p=vO+d*t;float n=dens(p);if(n>.01){float o=dens(p+L*.2)+.6*dens(p+L*.42);vec3 k=mix(scu,chi,exp(-o*1.5)*(.55+.45*smoothstep(-.6,.7,p.y)));vec3 g=(p-uLp)*vec3(1.,.8,1.);k+=vec3(.50,.68,1.)*uGlow*exp(-dot(g,g)*9.)*(.35+.65*n);float q=1.-exp(-n*s*${thick.toFixed(1)});C+=(1.-a)*q*k;a+=(1.-a)*q;if(a>.97)break;}t+=s;}
 if(a<.004)discard;esci(C*vF,a*vF);}` });
     const m = this.mesh = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1.06, 3), mat, n); m.count = 0; m.frustumCulled = false; m.renderOrder = 3; m.castShadow = true;
     m.customDepthMaterial = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking }); m.customDepthMaterial.onBeforeCompile = s => { s.vertexShader = s.vertexShader.replace('#include <begin_vertex>', 'vec3 transformed=position*.7;'); };

@@ -37,7 +37,9 @@ gl_FragColor=vec4(vec3(1.,.34,.07)*brace*1.3+vec3(.55,.75,1.)*arco+vec3(.30,.48,
     this.scar.renderOrder = 1;
     g.add(this.cloud, this.mark, this.shut, this.bolt, this.scar); this.hide();
   }
-  hide() { this.group.visible = false; this.state = 'off'; this.mark.visible = this.shut.visible = this.bolt.visible = this.scar.visible = false; this.light.intensity = 0; this.age = 9; this.t = 0; }
+  /** Prima della gara disegna tutto, minuscolo, per pochi fotogrammi: così il primo fulmine non fa scattare l'immagine mentre prepara gli effetti. */
+  warm() { const h = this.hot = (this.hot || 0) + 1; if (h > 4) return; if (h === 4) return this.hide(); if (h === 1) { this.at.set(0, 0, 0); this.pos.set(0, .3, 0); this.draw(); } const g = this.group; g.visible = true; g.scale.setScalar(.001); for (const o of g.children) { o.visible = true; o.frustumCulled = false; } }
+  hide() { this.group.visible = false; this.group.scale.setScalar(1); this.state = 'off'; this.mark.visible = this.shut.visible = this.bolt.visible = this.scar.visible = false; this.light.intensity = 0; this.age = 9; this.t = 0; }
   /** Striscia gialla sul tratto che verrà colpito: ciò che si vede è ciò che conta. */
   paint(tr, j) {
     const A = this.mark.geometry.attributes.position, p = new V(), m = Math.max(2, Math.round(2 * ZONE / tr.ds / SEG)), on = Math.ceil(m * .55), at = (q, side) => { const i = ((j + q - (m * SEG >> 1)) % tr.n + tr.n) % tr.n, a = i * 3; return p.fromArray(tr.pos, a).addScaledVector(R.fromArray(tr.R, a), side * .076).addScaledVector(N.fromArray(tr.U, a), .0045); }; let k = 0;

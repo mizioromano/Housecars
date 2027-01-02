@@ -13,6 +13,7 @@ import { PilotSpot, CarArrow } from './spot.js?v=19';
 import { HouseMap, matrix } from './map.js?v=19';
 import { locate } from './align.js?v=19';
 import { Storm, STUN } from './storm.js?v=19';
+import { FINE } from './nuvola.js?v=19';
 import { Rain, soak } from './rain.js?v=19';
 import { FX } from './fx.js?v=19';
 import { Sound } from './audio.js?v=19';
@@ -248,7 +249,7 @@ function refresh() {
 let last = 0, tick = 0;
 function loop(now, frame) {
   const raw = (now - last) / 1000; last = now; const dt = Math.min(.05, Math.max(0, raw)), xr = renderer.xr.isPresenting; if (!(xr && G.state === 'build' && G.vet?.open && !G.chosen)) G.T += dt; /* il montaggio aspetta che titolo e scelta siano chiusi */ G.time = (G.time || 0) + (G.state === 'race' || G.state === 'finish' ? dt : 0);
-  if (xr && frame) { if (raw > .0127 && G.state === 'race') G.slow++; else G.slow = Math.max(0, G.slow - .5); if (G.slow > 90) { G.slow = -1e9; const s = renderer.xr.getSession(); s.supportedFrameRates?.includes?.(72) && s.updateTargetFrameRate(72).catch(() => {}); } pollXR(frame, dt); if (G.T0 !== (G.T0 = Math.floor(now / 1500)) && G.state !== 'scan') { readScan(frame); realign(); if (G.state !== 'race' && !G.busy && G.room) map.save(frame, renderer.xr.getReferenceSpace(), scan, renderer.xr.getCamera().position, G.room.floorY); } if (G.state === 'scan' && !G.busy) xrRoom(frame); } else pollFlat(dt);
+  if (xr && frame) { if (raw > .0127 && G.state === 'race') G.slow++; else G.slow = Math.max(0, G.slow - .5); if (G.slow > 90 && FINE.value === 1) { FINE.value = .55; G.slow = -90; } else if (G.slow > 90) { /* prima si alleggeriscono le nuvole, poi si scende a 72 immagini al secondo */ G.slow = -1e9; const s = renderer.xr.getSession(); s.supportedFrameRates?.includes?.(72) && s.updateTargetFrameRate(72).catch(() => {}); } pollXR(frame, dt); if (G.T0 !== (G.T0 = Math.floor(now / 1500)) && G.state !== 'scan') { readScan(frame); realign(); if (G.state !== 'race' && !G.busy && G.room) map.save(frame, renderer.xr.getReferenceSpace(), scan, renderer.xr.getCamera().position, G.room.floorY); } if (G.state === 'scan' && !G.busy) xrRoom(frame); } else pollFlat(dt);
   step(dt); placeBoard(dt); if (now - tick > 120) { tick = now; refresh(); const m = G.vet?.mode; G.schermo = m === 'titolo' || m === 'scelta' && G.intera ? 'titolo' : m === 'scelta' && (xr || !G.play) ? 'menu' : null; if (!m) G.intera = false; musicNow(); }
   for (const [h, g] of Object.entries(grips)) { const s = G.slots[h === 'left' && G.mode === 'duo' ? 1 : 0]; g.set(input.xr[h], s && s.st === 'run' ? s.car.load : 0); }
   { const s = G.slots[0], c = xr ? renderer.xr.getCamera() : camera; arrow.set(G.play && s && s.st === 'run' && G.cam !== 'chase' ? wpos(s.model.group.position) : null, c, s?.spec.a, now); }
@@ -276,7 +277,7 @@ function rainSound() { // distanza dalla zona bagnata più vicina; con la pagina
 }
 /** La nuvoletta lavora solo in gara. */
 function weather(dt) {
-  if (G.state !== 'race') { if (storm.state !== 'off') storm.hide(); return; } for (const s of G.slots) s.running = s.st === 'run' && !s.done; const e = storm.tick(dt, G.tr, G.slots, G.level); if (!e) return;
+  if (G.state !== 'race') { if (storm.state !== 'off') storm.hide(); else if (G.state === 'place' || G.state === 'grid') storm.warm(); return; } for (const s of G.slots) s.running = s.st === 'run' && !s.done; const e = storm.tick(dt, G.tr, G.slots, G.level); if (!e) return;
   const p = wpos(storm.at); if (e === 'segno') { sound.warn(p); return; } sound.thunder(p); fx.sparks(storm.at, 40, tv.set(0, 0, 0), 1.05); fx.plume(storm.at); for (const s of e) { s.stun = STUN; s.struck = (s.struck || 0) + 1; fx.smoke(carPos(s), 4, 1.3); if (human(s.k)) buzz(s.k, .9, 220); }
 }
 /** La musica segue lo schermo. G.schermo: 'titolo' o 'menu' quando è aperto uno di quei due; altrimenti conta la gara. */
