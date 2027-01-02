@@ -10,7 +10,7 @@ export class Sound {
     if (this.c) { this.c.resume?.(); return this.ready; }
     // 'playback': memoria audio più ampia, così un rallentamento del visore o del telefono non produce scatti
     const c = this.c = ctx || new (window.AudioContext || webkitAudioContext)({ latencyHint: 'playback' }); this.B = {}; this.cars = [];
-    const lim = c.createDynamicsCompressor(); lim.threshold.value = -9; lim.knee.value = 8; lim.ratio.value = 9; lim.attack.value = .002; lim.release.value = .16; lim.connect(c.destination);
+    let lim; try { lim = c.createDynamicsCompressor(); lim.threshold.value = -9; lim.knee.value = 8; lim.ratio.value = 9; lim.attack.value = .002; lim.release.value = .16; } catch { lim = c.createGain(); lim.gain.value = .6; } lim.connect(c.destination); // l'app per Quest non ha il compressore: volume più prudente
     this.out = c.createGain(); this.out.gain.value = .85; this.out.connect(lim);
     const rv = c.createConvolver(), g = c.createGain(); rv.buffer = this.room(); g.gain.value = .3; rv.connect(g).connect(lim); this.rev = c.createGain(); this.rev.connect(rv);
     return this.ready = Promise.all(SHOTS.map(async f => { const n = f.replace('.mp3', ''), r = await fetch(new URL(`../assets/audio/${f.includes('.') ? f : f + '.wav'}`, import.meta.url)); if (!r.ok) throw new Error(f); this.B[n] = await c.decodeAudioData(await r.arrayBuffer()); })).then(() => { this.cars = [this.motor(0), this.motor(1)]; }).catch(e => console.warn('Audio non disponibile:', e.message));

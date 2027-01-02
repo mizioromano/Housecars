@@ -24,3 +24,6 @@ Regole decise da chi ha voluto il gioco. Valgono per ogni modifica futura.
 
 ## Nota tecnica sul confine
 Una pagina web non ha un comando per spegnere il confine. Può chiedere una sessione nello spazio `unbounded` e basta: il gioco lo chiede come requisito e non apre `local-floor`, che resta solo come ripiego se il visore rifiuta. Anche il pavimento si ricava dalla mappa, non da `local-floor`. Nella pagina iniziale, sotto "Suoni", si legge se l'ultima volta lo spazio è stato concesso.
+
+## App per Quest
+Lo stesso gioco diventa un APK con `node tools/apk.mjs`. Il confine lo toglie il manifesto (`com.oculus.feature.BOUNDARYLESS_APP`), non il codice. L'app entra subito in casa, senza pagina iniziale. La chiave di firma non va mai nel repo.

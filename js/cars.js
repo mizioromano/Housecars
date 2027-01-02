@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from './../vendor/addons/loaders/GLTFLoader.js';
 import { mergeGeometries } from './../vendor/addons/utils/BufferGeometryUtils.js';
-import { CAR } from './slotcar.js?v=12';
+import { CAR } from './slotcar.js?v=13';
 
 export const GARAGE = [
   { model: 'gt', name: 'GT rosso corsa', a: '#c40a08', b: '#0c0c0e', n: 7 },

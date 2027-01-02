@@ -1,20 +1,21 @@
 import * as THREE from 'three';
 import { OrbitControls } from '../vendor/addons/controls/OrbitControls.js';
 import { RoomEnvironment } from './../vendor/addons/environments/RoomEnvironment.js';
-import { insidePoly, distPoly } from './geom.js?v=12';
-import { SlotCar, Rival, LEVELS } from './slotcar.js?v=12';
-import { TrackMesh, SPREAD, FLY } from './trackmesh.js?v=12';
-import { CarModel, GARAGE, loadCars } from './cars.js?v=12';
-import { Crash, conePlaces, initPhysics } from './crash.js?v=12';
-import { defaultRoom, houseFromScan, scaled } from './scan.js?v=12';
-import { roomProxies, demoRoom } from './room.js?v=12';
-import { PilotSpot, CarArrow } from './spot.js?v=12';
-import { HouseMap, matrix } from './map.js?v=12';
-import { locate } from './align.js?v=12';
-import { FX } from './fx.js?v=12';
-import { Sound } from './audio.js?v=12';
-import { Board, Grip, fmt } from './hud.js?v=12';
+import { insidePoly, distPoly } from './geom.js?v=13';
+import { SlotCar, Rival, LEVELS } from './slotcar.js?v=13';
+import { TrackMesh, SPREAD, FLY } from './trackmesh.js?v=13';
+import { CarModel, GARAGE, loadCars } from './cars.js?v=13';
+import { Crash, conePlaces, initPhysics } from './crash.js?v=13';
+import { defaultRoom, houseFromScan, scaled } from './scan.js?v=13';
+import { roomProxies, demoRoom } from './room.js?v=13';
+import { PilotSpot, CarArrow } from './spot.js?v=13';
+import { HouseMap, matrix } from './map.js?v=13';
+import { locate } from './align.js?v=13';
+import { FX } from './fx.js?v=13';
+import { Sound } from './audio.js?v=13';
+import { Board, Grip, fmt } from './hud.js?v=13';
 
+const APP = !!globalThis.PISTA_APP; // vero nell'app per Quest (tools/apk.mjs): niente pagina, si entra subito in casa
 const $ = id => document.getElementById(id), H = 1 / 240, V3 = THREE.Vector3;
 const renderer = new THREE.WebGLRenderer({ canvas: $('view'), antialias: true, alpha: true });
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2)); renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1;
@@ -30,11 +31,11 @@ const demo = demoRoom(); let proxies = null, worker, jobId = 0;
 
 // ---------- pista ----------
 function askTrack(room, seed) {
-  const r = { ...room, meshes: undefined, used: G.used }, here = async () => (await import('./worker.js?v=12')).make(r, seed);
+  const r = { ...room, meshes: undefined, used: G.used }, here = async () => (await import('./worker.js?v=13')).make(r, seed);
   if (worker === false) return here();
   return new Promise(res => {
     const id = ++jobId, fail = () => { worker = false; here().then(res); }; // senza worker si calcola qui
-    try { worker ??= new Worker(new URL('./worker.js?v=12', import.meta.url), { type: 'module' }); } catch { return fail(); }
+    try { worker ??= new Worker(new URL('./worker.js?v=13', import.meta.url), { type: 'module' }); } catch { return fail(); }
     const h = e => { if (e.data.id !== id) return; worker.removeEventListener('message', h); G.why = e.data.why; res(e.data.tr); }; worker.addEventListener('message', h); worker.onerror = fail; worker.postMessage({ id, seed, room: r });
   });
 }
@@ -186,15 +187,15 @@ async function enterAR() {
   try {
     // Niente confine: la sessione usa solo lo spazio illimitato. Se si chiede anche 'local-floor', il Quest può rimettere il confine: resta solo come ripiego.
     sound.start(); const ask = (req, opt) => navigator.xr.requestSession('immersive-ar', { requiredFeatures: req, optionalFeatures: [...opt, 'anchors', 'plane-detection', 'mesh-detection'] });
-    let s; try { s = await ask(['unbounded'], []); } catch { s = await ask(['local-floor'], ['unbounded']); }
-    G.free = await s.requestReferenceSpace('unbounded').then(() => true, () => false); if (!G.free) await s.requestReferenceSpace('local-floor').catch(() => { throw Error('il visore non concede uno spazio in cui muoversi'); });
+    let s; try { s = await ask(APP ? ['local-floor'] : ['unbounded'], []); } catch { s = await ask(['local-floor'], ['unbounded']); }
+    G.free = !APP && await s.requestReferenceSpace('unbounded').then(() => true, () => false); // nell'app il confine lo toglie il manifesto if (!G.free) await s.requestReferenceSpace('local-floor').catch(() => { throw Error('il visore non concede uno spazio in cui muoversi'); });
     renderer.xr.setReferenceSpaceType(G.free ? 'unbounded' : 'local-floor'); G.snap = null;
-    s.addEventListener('end', () => { memo('diario', `Ultima partita in AR: spazio senza confine ${G.free ? 'concesso' : 'negato'}, mappa di ${G.room?.polys?.length || 0} stanze, posizione ${map.how || 'letta dal visore'}`); diary(); document.body.classList.remove('xr'); sound.hush(); G.play = false; clearCars(); G.tm?.dispose(); G.tm = null; G.cones?.removeFromParent(); G.job++; G.busy = false; setRoom(demo.room); newTrack(); });
+    s.addEventListener('end', () => { memo('diario', `Ultima partita in AR: spazio senza confine ${G.free ? 'concesso' : 'negato'}, mappa di ${G.room?.polys?.length || 0} stanze, posizione ${map.how || 'letta dal visore'}`); diary(); document.body.classList.remove('xr'); sound.hush(); G.play = false; clearCars(); G.tm?.dispose(); G.tm = null; G.cones?.removeFromParent(); G.job++; G.busy = false; if (APP) { setTimeout(enterAR, 600); return; } setRoom(demo.room); newTrack(); });
     await renderer.xr.setSession(s); renderer.xr.setFoveation(.4); document.body.classList.add('xr');
     onReset(renderer.xr.getReferenceSpace());
     if (s.supportedFrameRates && s.updateTargetFrameRate) { const r = [...s.supportedFrameRates]; s.updateTargetFrameRate(r.includes(90) ? 90 : Math.max(...r)).catch(() => {}); } G.slow = 0;
     clearCars(); G.tm?.dispose(); G.tm = null; G.cones?.removeFromParent(); demo.group.removeFromParent(); G.play = true; G.nPl = 0; G.asked = G.rescan = 0; scan.p.clear(); scan.m.clear(); map.begin(s); G.base = null; G.used = []; G.state = 'scan'; G.T = 0; G.placed = false; G.job++; G.busy = false;
-  } catch (e) { $('hint').textContent = 'Non riesco ad aprire la realtà aumentata: ' + e.message; }
+  } catch (e) { $('hint').textContent = 'Non riesco ad aprire la realtà aumentata: ' + e.message; if (APP) { console.error('AR:', e.message); setTimeout(enterAR, 3000); } }
 }
 G.enterAR = enterAR;
 
@@ -222,7 +223,7 @@ function refresh() {
   if (S === 'scan') board.message(G.asked === 1 ? 'SCANSIONE' : 'PISTA!', G.asked === 1 ? ['Segui le istruzioni del visore', 'per far conoscere la casa al gioco'] : map.saved ? ['Uso la mappa della tua casa'] : ['Prendo la mappa della casa dal Quest', 'Serve solo la prima volta'] );
   else if (S === 'place') board.message('VAI AL POSTO PILOTA', ['Mettiti sul cerchio giallo: da lì vedi la pista', `${lv}   ·   stick su e giù per cambiare`, 'La gara parte da sola   ·   A: parti da qui']);
   else if (S === 'think' && xr) board.message('CERCO IL PERCORSO', ['Provo a far passare la pista', 'tra i mobili e dalle porte…']);
-  else if (S === 'build' || S === 'undo' || S === 'think') board.message('PISTA IN ARRIVO', xr ? (G.room.guessed ? ['Casa non rilevata: uso lo spazio davanti a te', 'e non vedo i mobili. X: scansiona la casa'] : [`Mappa della casa: ${G.room.polys.length === 1 ? '1 stanza' : G.room.polys.length + ' stanze'}${S === 'build' && G.tr && G.room.polys.length > 1 ? ', pista in ' + G.tr.rooms : ''}`, G.tr?.rough && S === 'build' ? 'Mappa imprecisa: controlla gli oggetti a terra' : lv]) : ['Alza il gas prima delle curve!']);
+  else if (S === 'build' || S === 'undo' || S === 'think') board.message('PISTA IN ARRIVO', xr ? (G.room.guessed ? ['Casa non rilevata: uso lo spazio davanti a te', APP ? 'Serve il permesso «Dati spaziali», poi X' : 'e non vedo i mobili. X: scansiona la casa'] : [`Mappa della casa: ${G.room.polys.length === 1 ? '1 stanza' : G.room.polys.length + ' stanze'}${S === 'build' && G.tr && G.room.polys.length > 1 ? ', pista in ' + G.tr.rooms : ''}`, G.tr?.rough && S === 'build' ? 'Mappa imprecisa: controlla gli oggetti a terra' : lv]) : ['Alza il gas prima delle curve!']);
   else if (S === 'finish' && G.play) { const w = G.winner; board.message(human(w.k) && G.mode === 'cpu' ? 'HAI VINTO!' : nameOf(w.k) + ' VINCE', [`Miglior giro ${fmt(G.slots[0].best)} s   ·   uscite di pista: ${G.slots[0].crashes}`, xr ? 'A: rivincita a corsie invertite' : 'Rivincita a corsie invertite', xr ? `B: nuova pista   ·   ${lv}` : 'oppure nuova pista']); }
   else if (G.slots.length) { const P = G.slots.map(s => s.car.s / G.tr.lanes[s.car.lane].len); board.race(G.slots.map((s, i) => ({ name: nameOf(i), color: s.spec.a, lap: s.car.lap + 1, last: s.last, best: s.best, lead: P[i] >= P[1 - i] })), G.laps, xr ? 'A riparti  ·  B nuova pista  ·  Y 1/2 giocatori' : 'Rilascia prima delle curve'); }
   const s = G.slots[0]; if (!xr) { const h = G.play && S === 'finish' ? (human(G.winner.k) ? 'Hai vinto!' : 'Vince il rivale') : ''; if ($('msg').dataset.k !== h) { $('msg').dataset.k = h; $('msg').innerHTML = h && `<b>${h}</b>Miglior giro ${fmt(G.slots[0].best)} s, uscite di pista: ${G.slots[0].crashes}`; } } if (!xr && s) { $('lap').textContent = `${Math.max(0, Math.min(G.laps, s.car.lap + 1))}/${G.laps}`; $('speed').textContent = (Math.abs(s.st === 'run' ? s.car.v : 0) * 3.6 * 32).toFixed(0); $('best').textContent = fmt(s.best); $('hold').style.width = Math.min(100, (s.st === 'run' ? s.car.load : 0) * 100) + '%'; $('hold').style.background = s.car.load > .9 ? '#ff2418' : s.car.load > .7 ? '#ffc400' : '#36d36b'; $('gasfill').style.height = (s.gas || 0) * 100 + '%'; }
@@ -269,9 +270,9 @@ const pad = $('gas'), mv = e => { const r = pad.getBoundingClientRect(); input.t
 navigator.xr?.isSessionSupported('immersive-ar').then(ok => { if (ok) { $('ar').hidden = false; $('hint').textContent = 'Controller in mano: poi segui il cerchio giallo a terra.'; $('flat').classList.add('second'); } }).catch(() => {});
 G.step = step; G.stopLoop = () => renderer.setAnimationLoop(null); const saved = (() => { try { return JSON.parse(localStorage.suoni || '{}'); } catch { return {}; } })(); // interruttori dei suoni
 for (const b of document.querySelectorAll('#suoni input')) { b.checked = saved[b.name] !== 0; sound.on[b.name] = +b.checked; b.onchange = () => { sound.on[b.name] = +b.checked; try { localStorage.suoni = JSON.stringify(sound.on); } catch { /* senza memoria */ } }; }
-const VER = 12; function diary() { $('ver').textContent = `Versione ${VER}. ${memo('diario') || ''}`; } diary(); // se il browser ha in memoria una versione vecchia, passa da solo alla nuova
+const VER = 13; function diary() { $('ver').textContent = `Versione ${VER}. ${memo('diario') || ''}`; } diary(); // se il browser ha in memoria una versione vecchia, passa da solo alla nuova
 fetch('version.json', { cache: 'no-store' }).then(r => r.json()).then(v => { if (v.v > VER && !location.search.includes('agg=' + v.v)) location.replace('?agg=' + v.v); }).catch(() => {});
 G.setLevel = setLevel; G.spot = spot; for (const b of document.querySelectorAll('#livello input')) { b.checked = +b.value === G.level; b.onchange = () => setLevel(+b.value); }
 G.newTrack = newTrack; G.swapCar = swapCar; G.restart = restart; G.camMode = camMode; G.input = input; G.sound = sound; G.resize = resize;
 resize(); setRoom(demo.room); renderer.setAnimationLoop(loop);
-Promise.all([loadCars(), initPhysics()]).then(() => { document.body.classList.add('ready'); newTrack(+new URLSearchParams(location.search).get('seed') || undefined); }).catch(e => { $('hint').textContent = 'Caricamento non riuscito: ' + e.message; });
+Promise.all([loadCars(), initPhysics()]).then(() => { document.body.classList.add('ready'); if (APP) return enterAR(); newTrack(+new URLSearchParams(location.search).get('seed') || undefined); }).catch(e => { $('hint').textContent = 'Caricamento non riuscito: ' + e.message; });

@@ -1,5 +1,5 @@
 // Lettura della casa: dai piani e dalle superfici del visore a pavimenti, muri, porte e mobili. Nessuna dipendenza.
-import { insidePoly } from './geom.js?v=12';
+import { insidePoly } from './geom.js?v=13';
 
 export const rect = (w, d, x = 0, z = 0) => [[x - w / 2, z - d / 2], [x + w / 2, z - d / 2], [x + w / 2, z + d / 2], [x - w / 2, z + d / 2]];
 export const area = p => { let a = 0; for (let i = 0, j = p.length - 1; i < p.length; j = i++) a += p[j][0] * p[i][1] - p[i][0] * p[j][1]; return Math.abs(a / 2); };

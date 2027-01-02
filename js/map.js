@@ -1,10 +1,10 @@
 // La mappa della casa, tenuta in memoria: la prima volta si prende dal visore, poi il gioco capisce da solo in che punto della casa si trova,
 // da un'ancora permanente o dalla forma della stanza che il visore vede, e usa tutte le stanze. Le novità la aggiornano in silenzio.
 import * as THREE from 'three';
-import { insidePoly } from './geom.js?v=12';
-import { locate } from './align.js?v=12';
-const DB = 'housecars', KEY = 'casa', A = new THREE.Vector3();
-const db = (mode, f) => new Promise((ok, no) => { const o = indexedDB.open(DB, 1); o.onupgradeneeded = () => o.result.createObjectStore('m'); o.onerror = () => no(o.error); o.onsuccess = () => { const t = o.result.transaction('m', mode), q = f(t.objectStore('m')); t.oncomplete = () => { o.result.close(); ok(q.result); }; t.onerror = t.onabort = () => no(t.error); }; });
+import { insidePoly } from './geom.js?v=13';
+import { locate } from './align.js?v=13';
+import { store } from './deposito.js?v=13';
+const A = new THREE.Vector3();
 const move = (v, M) => A.fromArray(v).applyMatrix4(M).toArray();
 
 /** Matrice dallo spostamento trovato da locate(). */
@@ -12,7 +12,7 @@ export const matrix = T => new THREE.Matrix4().set(T.c, 0, T.s, T.x, 0, 1, 0, T.
 const fresh = scan => [...scan.p.values()].filter(q => !q.old);
 
 export class HouseMap {
-  constructor() { this.saved = null; this.ready = db('readonly', s => s.get(KEY)).then(m => { if (m?.v === 2 && m.planes.length) this.saved = m; }).catch(() => {}); }
+  constructor() { this.saved = null; this.ready = store.get().then(m => { if (m?.v === 2 && m.planes.length) this.saved = m; }).catch(() => {}); }
   /** Nuova sessione: si chiede al visore dove si trova l'ancora della volta scorsa. local: uno spazio in cui le ancore si possono creare. */
   begin(ses) {
     Object.assign(this, { ses, anchor: null, uuid: null, local: null, seeded: false, how: '', wait: !!this.saved, tries: 0, sig: '', last: '', busy: false, born: performance.now() });
@@ -49,8 +49,8 @@ export class HouseMap {
     if (this.saved && !this.seeded && floors(live) < floors(this.saved.planes) && performance.now() - this.born < 6e4) return; // non si sa ancora dove siamo: la mappa buona non si butta
     this.clean(scan); const P = this.pose(frame, rs), ses = this.ses; let n = 0; for (const q of scan.m.values()) n += q.v.length; const sig = [scan.p.size, scan.m.size, n, P ? this.uuid : ''].join(); if (sig === this.sig) return; if (sig !== this.last) { this.last = sig; return; }
     const map = { v: 2, uuid: P ? this.uuid : null, A: P ? P.toArray() : null, planes: [...scan.p.values()].map(q => ({ label: q.label, orientation: q.orientation, points: q.points })), meshes: [...scan.m.values()].map(q => ({ label: q.label, v: q.v, i: q.i, mid: q.mid.toArray(), M: q.M.toArray() })) };
-    this.busy = true; db('readwrite', s => s.put(map, KEY)).then(() => { this.saved = map; if (this.ses === ses) { this.sig = sig; this.seeded = true; } }).catch(() => { this.sig = sig; }).finally(() => { if (this.ses === ses) this.busy = false; });
+    this.busy = true; store.put(map).then(() => { this.saved = map; if (this.ses === ses) { this.sig = sig; this.seeded = true; } }).catch(() => { this.sig = sig; }).finally(() => { if (this.ses === ses) this.busy = false; });
   }
   /** Dimentica la mappa: la si riprende da capo dal visore. */
-  forget() { this.saved = null; this.seeded = this.wait = false; this.sig = this.last = ''; db('readwrite', s => s.delete(KEY)).catch(() => {}); }
+  forget() { this.saved = null; this.seeded = this.wait = false; this.sig = this.last = ''; store.del().catch(() => {}); }
 }

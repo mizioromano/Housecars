@@ -2,8 +2,8 @@
 // pista, pavimento, mobili e pareti veri della stanza, e travolge i birilli.
 import * as THREE from 'three';
 import RAPIER from '../vendor/rapier.js';
-import { W, DECK, LANE } from './track.js?v=12';
-import { openWalls } from './geom.js?v=12';
+import { W, DECK, LANE } from './track.js?v=13';
+import { openWalls } from './geom.js?v=13';
 export const initPhysics = () => RAPIER.init();
 const STEP = 1 / 100;
 
