@@ -16,6 +16,7 @@ Le regole decise per il gioco sono in [DIRETTIVE.md](DIRETTIVE.md).
 - Grilletto: gas (analogico)
 - A: riparti, a corsie invertite. B: nuova pista
 - X: butta la mappa salvata e riprendila dal Quest. Y: uno o due giocatori (un controller a testa)
+- Tieni premuto Y: salva la pista tra le preferite di questa casa, o la toglie. Tieni premuto B: la prossima preferita. Sulla pagina: Salva e Preferite, o i tasti P e F
 - Stick a destra o sinistra: cambia auto (fuori dalla gara riapre la scelta). Stick su o giù, prima della gara: difficoltà
 - Impugnatura tenuta premuta: sposta la pista a mano; con lo stick su o giù la ridimensiona
 

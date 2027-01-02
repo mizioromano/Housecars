@@ -1,6 +1,6 @@
 // Lo spazio libero della casa, su una griglia da 5 cm: da qui passano sia la pista sia il posto pilota.
 // Muri, mobili e tutto ciò che il visore ha rilevato sono celle vietate. Le stanze comunicano solo attraverso le porte. Nessuna dipendenza.
-import { insidePoly, doorAt } from './geom.js?v=21';
+import { insidePoly, doorAt } from './geom.js?v=22';
 const C = .05, WALL = 9, MINROOM = .7;
 export const EYE = 1.6;
 

@@ -1,7 +1,7 @@
 // Le automobili: sei modelli di fantasia fatti e cotti in Blender (tools/blender), ognuno con più livree.
 import * as THREE from 'three';
-import { CAR } from './slotcar.js?v=21';
-import { A, loadArt, skin } from './arte.js?v=21';
+import { CAR } from './slotcar.js?v=22';
+import { A, loadArt, skin } from './arte.js?v=22';
 
 export const TIPO = { gt: "Endurance anni '60", f1: "Gran premio anni '60", barchetta: "Sport anni '50", rally: "Rally anni '80", prototipo: "Endurance anni '80", muscolo: "Americana anni '70" };
 // sei modelli, due livree ciascuno: scorrendo cambia sempre anche la forma

@@ -1,25 +1,26 @@
 import * as THREE from 'three';
 import { OrbitControls } from '../vendor/addons/controls/OrbitControls.js';
 import { RoomEnvironment } from './../vendor/addons/environments/RoomEnvironment.js';
-import { insidePoly, distPoly } from './geom.js?v=21';
-import { SlotCar, Rival, LEVELS, limits, validate } from './slotcar.js?v=21';
-import { TrackMesh, SPREAD, FLY } from './trackmesh.js?v=21';
-import { CarModel, GARAGE, TIPO, loadCars } from './cars.js?v=21';
-import { A, skin, needCar, freeCars } from './arte.js?v=21';
-import { Crash, conePlaces, initPhysics } from './crash.js?v=21';
-import { defaultRoom, houseFromScan, scaled } from './scan.js?v=21';
-import { roomProxies, demoRoom } from './room.js?v=21';
-import { PilotSpot, CarArrow } from './spot.js?v=21';
-import { HouseMap, matrix } from './map.js?v=21';
-import { locate } from './align.js?v=21';
-import { Storm, STUN } from './storm.js?v=21';
-import { FINE } from './nuvola.js?v=21';
-import { srgbEyes } from './colori.js?v=21';
-import { Rain, soak } from './rain.js?v=21';
-import { FX } from './fx.js?v=21';
-import { Sound } from './audio.js?v=21';
-import { Board, Grip, fmt } from './hud.js?v=21';
-import { Vetrina } from './vetrina.js?v=21';
+import { insidePoly, distPoly } from './geom.js?v=22';
+import { SlotCar, Rival, LEVELS, limits, validate } from './slotcar.js?v=22';
+import { TrackMesh, SPREAD, FLY } from './trackmesh.js?v=22';
+import { CarModel, GARAGE, TIPO, loadCars } from './cars.js?v=22';
+import { A, skin, needCar, freeCars } from './arte.js?v=22';
+import { Crash, conePlaces, initPhysics } from './crash.js?v=22';
+import { defaultRoom, houseFromScan, scaled } from './scan.js?v=22';
+import { roomProxies, demoRoom } from './room.js?v=22';
+import { PilotSpot, CarArrow } from './spot.js?v=22';
+import { HouseMap, matrix } from './map.js?v=22';
+import { locate } from './align.js?v=22';
+import { Favorites, blocked, MAX } from './preferite.js?v=22';
+import { Storm, STUN } from './storm.js?v=22';
+import { FINE } from './nuvola.js?v=22';
+import { srgbEyes } from './colori.js?v=22';
+import { Rain, soak } from './rain.js?v=22';
+import { FX } from './fx.js?v=22';
+import { Sound } from './audio.js?v=22';
+import { Board, Grip, fmt } from './hud.js?v=22';
+import { Vetrina } from './vetrina.js?v=22';
 
 const APP = !!globalThis.PISTA_APP; // vero nell'app per Quest (tools/apk.mjs): niente pagina, si entra subito in casa
 const $ = id => document.getElementById(id), H = 1 / 240, V3 = THREE.Vector3;
@@ -37,28 +38,53 @@ const demo = demoRoom(); let proxies = null, worker, jobId = 0;
 
 // ---------- pista ----------
 function askTrack(room, seed) {
-  const r = { ...room, meshes: undefined, used: G.used }, here = async () => (await import('./worker.js?v=21')).make(r, seed);
+  const r = { ...room, meshes: undefined, used: G.used }, here = async () => (await import('./worker.js?v=22')).make(r, seed);
   if (worker === false) return here();
   return new Promise(res => {
     const id = ++jobId, fail = () => { worker = false; here().then(res); }; // senza worker si calcola qui
-    try { worker ??= new Worker(new URL('./worker.js?v=21', import.meta.url), { type: 'module' }); } catch { return fail(); }
+    try { worker ??= new Worker(new URL('./worker.js?v=22', import.meta.url), { type: 'module' }); } catch { return fail(); }
     const h = e => { if (e.data.id !== id) return; worker.removeEventListener('message', h); G.why = e.data.why; res(e.data.tr); }; worker.addEventListener('message', h); worker.onerror = fail; worker.postMessage({ id, seed, room: r });
   });
 }
-async function newTrack(seed = (Math.random() * 1e9) | 0) {
+async function newTrack(seed = (Math.random() * 1e9) | 0, ready = null) { // ready: una preferita già pronta, { tr, fav }
   if (G.busy) return; G.busy = true; const job = G.job; sound.hush(); G.seed = seed; const room = G.room; clearCars();
   if (G.tm) { G.state = 'undo'; G.T = Math.min(G.T, SPREAD + FLY); } else G.state = 'think';
-  const t0 = performance.now(), tr = await askTrack(room, seed); if (G.tm) await new Promise(r => setTimeout(r, Math.max(0, 900 - performance.now() + t0)));
+  const t0 = performance.now(), tr = ready?.tr || await askTrack(room, seed); if (G.tm) await new Promise(r => setTimeout(r, Math.max(0, 900 - performance.now() + t0)));
   if (job !== G.job) return; // nel frattempo si è entrati o usciti dalla realtà aumentata
   G.busy = false; if (room !== G.room) return newTrack(seed);
   G.tm?.dispose(); G.phys?.dispose(); G.tm = G.phys = null; G.cones?.removeFromParent(); G.cones?.dispose(); spot.hide(); rain.show(false);
+  G.fav = ready?.fav || null; G.off = null; favs.at(planesNow()); showFav();
   if (!tr) { G.state = 'fail'; const w = G.why, n = x => x.toFixed(1).replace('.', ','); board.message('RIPROVO CON B', ['Non trovo dove far passare la pista', w ? `Pavimento libero: ${n(w.free)} m² su ${n(w.bare)}, in ${w.zones} zone` : 'X: rileggi la casa', `Stanze ${room.polys.length} · porte ${room.doors.length} · mobili ${room.obstacles.length} · superfici ${room.meshes?.length || 0}`]); return; }
-  if (G.play) G.used = [...(G.used || []), Array.from({ length: Math.ceil(tr.n / 8) }, (_, i) => [tr.pos[i * 24] * tr.scale, tr.pos[i * 24 + 2] * tr.scale])].slice(-4); // la prossima pista preferirà le zone non ancora usate
-  room.doors.push(...(tr.passages || [])); if (APP) console.log('casa:', JSON.stringify({ stanze: room.polys.length, quote: room.levels, porte: room.doors.length, usate: tr.rooms, scala: tr.scale, metri: +(tr.len * tr.scale).toFixed(1) })); G.tr = tr; G.laps = tr.len > 28 ? 6 : 10; world.scale.setScalar(tr.scale); const rs = scaled(room, tr.scale); G.tm = new TrackMesh(tr, rs); world.add(G.tm.group); G.phys = new Crash(tr, rs);
+  if (G.play && !ready) G.used = [...(G.used || []), Array.from({ length: Math.ceil(tr.n / 8) }, (_, i) => [tr.pos[i * 24] * tr.scale, tr.pos[i * 24 + 2] * tr.scale])].slice(-4); // la prossima pista preferirà le zone non ancora usate
+  room.doors.push(...(tr.passages || []).filter(a => !room.doors.some(b => Math.hypot(a.x - b.x, a.z - b.z) < .3))); if (APP) console.log('casa:', JSON.stringify({ stanze: room.polys.length, quote: room.levels, porte: room.doors.length, usate: tr.rooms, scala: tr.scale, metri: +(tr.len * tr.scale).toFixed(1) })); G.tr = tr; G.laps = tr.len > 28 ? 6 : 10; world.scale.setScalar(tr.scale); const rs = scaled(room, tr.scale); G.tm = new TrackMesh(tr, rs); world.add(G.tm.group); G.phys = new Crash(tr, rs);
   const inRoom = (x, z) => rs.polys.some(p => insidePoly(x, z, p) && distPoly(x, z, p) > .05) && !rs.obstacles.some(o => insidePoly(x, z, o.poly) || distPoly(x, z, o.poly) < .04);
   const pl = conePlaces(tr, rs, inRoom); G.cones = new THREE.InstancedMesh(A.ferro.g.birillo, new THREE.MeshStandardMaterial(skin(A.ferro.t)), Math.max(1, pl.length)); G.cones.count = pl.length; G.cones.castShadow = true; G.cones.frustumCulled = false; G.cones.visible = false; world.add(G.cones); pl.forEach(p => G.phys.addCone(G.cones, p));
   const c = new THREE.Box3().setFromArray(tr.pos), m = c.getCenter(new V3()), r = c.getSize(new V3()).length() / 2 + .3; G.center = m; G.radius = r; spot.place(tr, m); aimSun(); wetTrack();
   G.T = 0; G.next = 0; G.state = 'build'; const f = $('feats'); if (f) f.textContent = `${tr.len.toFixed(1).replace('.', ',')} m: ${tr.feats.join(', ')}`;
+}
+// ---------- piste preferite ----------
+const favs = G.favs = new Favorites(), onPage = () => demo.room.polys.map(p => ({ label: 'floor', points: p.map(q => [q[0], 0, q[1]]) })).concat(demo.room.obstacles.map(o => ({ label: 'table', points: o.poly.map(q => [q[0], o.top, q[1]]) })));
+const planesNow = () => renderer.xr.isPresenting ? [...scan.p.values()] : onPage(), toast = (t, l) => { G.toast = { t, l, end: performance.now() + 2600 }; };
+const favName = () => `★ ${G.fav.name}${G.fav.best ? `, record ${fmt(G.fav.best)} s` : ''}`;
+function favLine() { const n = favs.list.length; return G.fav ? `${favName()}   ·   tieni Y: togli${n > 1 ? '   ·   tieni B: altra ★' : ''}` : n ? `Tieni Y: salva ★   ·   tieni B: le tue preferite (${n})` : 'Ti piace? Tieni premuto Y: la salvi tra le preferite ★'; }
+function showFav() { const b = $('star'), n = favs.list.length; if (!b) return; b.textContent = G.fav ? '★ Salvata' : '☆ Salva'; b.setAttribute('aria-pressed', !!G.fav); $('favs').textContent = `Preferite (${n})`; $('favs').hidden = !n || n === 1 && !!G.fav; }
+/** Mette la pista tra le preferite di questa casa, o la toglie se c'è già. Fatto due volte, torna tutto com'era. */
+async function star() {
+  if (G.busy || G.starring || !G.tm || !G.tr) return; const xr = renderer.xr.isPresenting, P = planesNow(), tr = G.tr, w = world, a = w.rotation.y;
+  if (xr && (G.room.guessed || !P.length || map.saved && !map.seeded)) return toast('UN ATTIMO', ['Non riconosco ancora la casa', 'Riprova tra qualche secondo']);
+  G.starring = 1; try {
+    if (G.fav) { const t = G.fav; favs.at(P); if (favs.list.includes(t)) await favs.remove(t); G.off = t; G.fav = null; toast('TOLTA', [t.name + ' non è più tra le preferite', xr ? 'Tieni ancora Y per rimetterla' : 'Premi ancora per rimetterla']); }
+    else { const t = await favs.add(tr, { c: Math.cos(a), s: Math.sin(a), x: w.position.x, y: w.position.y, z: w.position.z, k: w.scale.x }, P, G.room, G.off); if (typeof t === 'string') toast('NON SALVATA', [t]); else { if (G.tr === tr) { G.fav = t; G.off = null; } sound.snap(wpos(new V3(...tr.pos.slice(0, 3)))); toast(t.name.toUpperCase() + ' ★', ['Salvata tra le preferite di questa casa', `Ne hai ${favs.list.length} su ${MAX}`]); } }
+  } finally { G.starring = 0; showFav(); }
+}
+/** Rimette la prossima preferita di questa casa. Se ora un mobile sta sul percorso la salta e lo dice. */
+function nextFav() {
+  if (G.busy || G.starring || ['scan', 'load'].includes(G.state)) return; const xr = renderer.xr.isPresenting, p = xr && new V3().setFromMatrixPosition(renderer.xr.getCamera().matrixWorld); let room = G.room;
+  if (xr && scan.p.size) { map.clean(scan); room = houseNow(p) || room; } favs.at(planesNow()); const L = favs.list, n = L.length, i0 = L.indexOf(G.fav); if (!n) return toast('NESSUNA PREFERITA', xr ? ['In questa casa non ne hai ancora', 'Tieni premuto Y per salvare una pista'] : ['Premi Salva quando una pista ti piace']);
+  for (let k = 1, i = i0; k <= n; k++) { i = (i + 1) % n; const t = L[i], tr = favs.get(t, room.floorY || 0); if (blocked(tr, room) > t.hit + .02 || !validate(tr)) continue;
+    if (t === G.fav && n > 1) break; if (xr) { clearCars(); G.tm?.dispose(); G.tm = null; G.cones?.removeFromParent(); useRoom(room, p); }
+    toast(t.name.toUpperCase() + ' ★', [`Preferita ${i + 1} di ${n}`, t.best ? `Il tuo record: ${fmt(t.best)} s` : 'Ancora nessun record']); return newTrack(t.tr.seed, { tr, fav: t }); }
+  toast('PISTA OCCUPATA', ['Ora c\'è un mobile sul percorso', 'La tengo: spostalo, oppure premi B']);
 }
 /** Bagna qualche curva secondo la difficoltà; si vede appena la pista è montata. */
 function wetTrack() { const l = G.play ? G.level : 1; if (rain.tr === G.tr && rain.level === l) return; rain.tr = G.tr; rain.level = l; rain.show(false); rain.set(G.tr, soak(G.tr, l, limits, validate)); }
@@ -109,7 +135,7 @@ function runCar(s, dt, live) {
   sound.car(s.k, Math.abs(car.v), gas, car.slip, wpos(carPos(s)));
 }
 function lap(s) {
-  if (s.car.lap < 1) { s.t0 = G.time; return; } const t = G.time - s.t0; s.t0 = G.time; s.last = t; if (!s.best || t < s.best) { s.best = t; if (human(s.k) && s.car.lap > 1) sound.best(); } s.laps.push(t);
+  if (s.car.lap < 1) { s.t0 = G.time; return; } const t = G.time - s.t0; s.t0 = G.time; s.last = t; if (!s.best || t < s.best) { s.best = t; if (human(s.k) && s.car.lap > 1) sound.best(); } if (human(s.k) && G.fav && G.play) favs.record(G.fav, t); s.laps.push(t);
   if (s.car.lap >= G.laps && !s.done) { s.done = G.time; if (!G.winner) { G.winner = s; if (G.play) { const p = new V3(...G.tr.pos.slice(0, 3)).add(new V3(0, .3, 0)); sound.finish(human(s.k), wpos(p)); fx.confetti(p); } G.state = 'finish'; G.T = 0; } }
 }
 
@@ -118,7 +144,7 @@ const input = {
   key: 0, touch: 0, xr: { left: 0, right: 0 }, src: {}, prev: {},
   gas(k) { if (renderer.xr.isPresenting) return G.mode === 'duo' ? (k ? this.xr.left : this.xr.right) : Math.max(this.xr.left, this.xr.right); return k ? this.key2 || 0 : Math.max(this.key, this.touch, this.pad || 0); },
 };
-const down = {}; addEventListener('keydown', e => { if (e.target.tagName === 'BUTTON' && e.code === 'Space') e.preventDefault(); if (e.repeat) return; down[e.code] = 1; if (!G.play) return; if (e.code === 'KeyN') newTrack(); if (e.code === 'KeyR') restart(); if (e.code === 'KeyC') camMode(); }); addEventListener('keyup', e => down[e.code] = 0); addEventListener('blur', () => { for (const k in down) down[k] = 0; });
+const down = {}; addEventListener('keydown', e => { if (e.target.tagName === 'BUTTON' && e.code === 'Space') e.preventDefault(); if (e.repeat) return; down[e.code] = 1; if (!G.play) return; if (e.code === 'KeyN') newTrack(); if (e.code === 'KeyR') restart(); if (e.code === 'KeyP') star(); if (e.code === 'KeyF') nextFav(); if (e.code === 'KeyC') camMode(); }); addEventListener('keyup', e => down[e.code] = 0); addEventListener('blur', () => { for (const k in down) down[k] = 0; });
 function pollFlat(dt) {
   const k = (cur, on) => Math.max(0, Math.min(1, cur + (on ? 3.2 : -6) * dt)); input.key = k(input.key, down.Space || down.ArrowUp); input.key2 = k(input.key2 || 0, down.KeyW);
   const p = navigator.getGamepads?.()[0]; input.pad = p?.buttons[7]?.value || 0;
@@ -189,9 +215,10 @@ function pollXR(frame, dt) {
   const ses = renderer.xr.getSession(); input.xr.left = input.xr.right = 0;
   for (const s of ses.inputSources) {
     const g = s.gamepad, h = s.handedness; if (!g || s.hand || h === 'none') continue; input.src[h] = s; const p = input.prev[h] ??= {}, hit = i => { const v = !!g.buttons[i]?.pressed, r = v && !p[i]; p[i] = v; return r; };
-    const t = g.buttons[0]?.value || 0, V = G.vet; input.xr[h] = t < .04 ? 0 : (t - .04) / .96; if (t > .6 && !p.t) { p.t = 1; if (V.mode === 'titolo') skipTitle(); else confirmCar(); } if (t < .3) p.t = 0; const A = hit(4), B = hit(5), x = g.axes[2] || 0, y = g.axes[3] || 0;
-    if (h === 'right') { if (A) restart(); if (B) nextTrack(); }
-    else { if (A && G.state !== 'scan' && !G.busy) { if (G.room?.guessed && capture(ses)) { /* il visore apre la sua scansione */ } else { map.forget(); scan.p.clear(); scan.m.clear(); G.rescan = 1; } } if (B) { G.mode = G.mode === 'cpu' ? 'duo' : 'cpu'; restart(); } }
+    const press = i => { const v = !!g.buttons[i]?.pressed, k = 'h' + i, now = performance.now(); if (v) { p[k] ??= now; if (p[k] > 0 && now - p[k] > 550) { p[k] = -1; g.hapticActuators?.[0]?.pulse?.(.6, 70); return 2; } return 0; } const r = p[k] > 0 ? 1 : 0; p[k] = undefined; return r; }; // 1: premuto e lasciato, 2: tenuto premuto
+    const t = g.buttons[0]?.value || 0, V = G.vet; input.xr[h] = t < .04 ? 0 : (t - .04) / .96; if (t > .6 && !p.t) { p.t = 1; if (V.mode === 'titolo') skipTitle(); else confirmCar(); } if (t < .3) p.t = 0; const A = hit(4), B = press(5), x = g.axes[2] || 0, y = g.axes[3] || 0;
+    if (h === 'right') { if (A) restart(); if (B === 1) nextTrack(); if (B === 2) nextFav(); }
+    else { if (A && G.state !== 'scan' && !G.busy) { if (G.room?.guessed && capture(ses)) { /* il visore apre la sua scansione */ } else { map.forget(); scan.p.clear(); scan.m.clear(); G.rescan = 1; } } if (B === 2) star(); if (B === 1) { G.mode = G.mode === 'cpu' ? 'duo' : 'cpu'; restart(); } }
     if (hit(3)) { setSound('musica', !sound.on.musica); buzz(0, .3, 30); } // stick premuto: musica sì o no
     if (Math.abs(x) > .7 && !p.x && !g.buttons[1]?.pressed) { p.x = 1; swapCar(Math.sign(x)); } if (Math.abs(x) < .4) p.x = 0;
     if (Math.abs(y) > .7 && !p.y && !g.buttons[1]?.pressed && ['place', 'build', 'grid', 'finish'].includes(G.state)) { p.y = 1; setLevel(G.level - Math.sign(y)); } if (Math.abs(y) < .4) p.y = 0;
@@ -241,13 +268,14 @@ function placeBoard(dt) {
 function refresh() {
   const xr = renderer.xr.isPresenting, S = G.state;
   const lv = 'Rivale: ' + LEVELS[G.level].name.toUpperCase() + (G.mode === 'duo' ? ' (2 giocatori)' : '');
-  if (S === 'scan') board.message(G.asked === 1 ? 'SCANSIONE' : 'HOUSECARS', G.asked === 1 ? ['Segui le istruzioni del visore', 'per far conoscere la casa al gioco'] : map.saved ? ['Uso la mappa della tua casa'] : ['Prendo la mappa della casa dal Quest', 'Serve solo la prima volta'] );
-  else if (S === 'place') board.message('VAI AL POSTO PILOTA', [rain.zones.length ? 'Mettiti sul cerchio giallo. Dove piove si scivola!' : 'Mettiti sul cerchio giallo: da lì vedi la pista', `${lv}   ·   stick su e giù per cambiare`, `A: parti da qui   ·   stick premuto: musica ${sound.on.musica ? 'sì' : 'no'}`]);
+  if (G.toast && performance.now() > G.toast.end) G.toast = null; if (G.toast && xr) board.message(G.toast.t, G.toast.l);
+  else if (S === 'scan') board.message(G.asked === 1 ? 'SCANSIONE' : 'HOUSECARS', G.asked === 1 ? ['Segui le istruzioni del visore', 'per far conoscere la casa al gioco'] : map.saved ? ['Uso la mappa della tua casa'] : ['Prendo la mappa della casa dal Quest', 'Serve solo la prima volta'] );
+  else if (S === 'place') board.message('VAI AL POSTO PILOTA', [rain.zones.length ? 'Mettiti sul cerchio giallo. Dove piove si scivola!' : 'Mettiti sul cerchio giallo: da lì vedi la pista', `${lv}   ·   stick su e giù per cambiare`, `A: parti da qui   ·   stick premuto: musica ${sound.on.musica ? 'sì' : 'no'}`, favLine()]);
   else if (S === 'think' && xr) board.message('CERCO IL PERCORSO', ['Provo a far passare la pista', 'tra i mobili e dalle porte…']);
   else if (S === 'build' || S === 'undo' || S === 'think') board.message('PISTA IN ARRIVO', xr ? (G.room.guessed ? ['Casa non rilevata: uso lo spazio davanti a te', APP ? 'Serve il permesso «Dati spaziali», poi X' : 'e non vedo i mobili. X: scansiona la casa'] : [`Mappa della casa: ${G.room.polys.length === 1 ? '1 stanza' : G.room.polys.length + ' stanze'}${S === 'build' && G.tr && G.room.polys.length > 1 ? ', pista in ' + G.tr.rooms : ''}`, G.tr?.rough && S === 'build' ? 'Mappa imprecisa: controlla gli oggetti a terra' : lv]) : ['Alza il gas prima delle curve!']);
-  else if (S === 'finish' && G.play) { const w = G.winner; board.message(human(w.k) && G.mode === 'cpu' ? 'HAI VINTO!' : nameOf(w.k) + ' VINCE', [`Miglior giro ${fmt(G.slots[0].best)} s   ·   uscite di pista: ${G.slots[0].crashes}`, xr ? 'A: rivincita a corsie invertite' : 'Rivincita a corsie invertite', xr ? `B: nuova pista   ·   ${lv}` : 'oppure nuova pista']); }
-  else if (G.slots.length) { const P = G.slots.map(s => s.car.s / G.tr.lanes[s.car.lane].len); board.race(G.slots.map((s, i) => ({ name: nameOf(i), color: s.spec.a, lap: s.car.lap + 1, last: s.last, best: s.best, lead: P[i] >= P[1 - i] })), G.laps, xr ? 'A riparti  ·  B nuova pista  ·  Y 1/2 giocatori' : 'Rilascia prima delle curve'); }
-  const s = G.slots[0]; if (!xr) { const h = G.play && S === 'finish' ? (human(G.winner.k) ? 'Hai vinto!' : 'Vince il rivale') : ''; if ($('msg').dataset.k !== h) { $('msg').dataset.k = h; $('msg').innerHTML = h && `<b>${h}</b>Miglior giro ${fmt(G.slots[0].best)} s, uscite di pista: ${G.slots[0].crashes}`; } } if (!xr && s) { $('lap').textContent = `${Math.max(0, Math.min(G.laps, s.car.lap + 1))}/${G.laps}`; $('speed').textContent = (Math.abs(s.st === 'run' ? s.car.v : 0) * 3.6 * 32).toFixed(0); $('best').textContent = fmt(s.best); $('hold').style.width = Math.min(100, (s.st === 'run' ? s.car.load : 0) * 100) + '%'; $('hold').style.background = s.car.load > .9 ? '#ff2418' : s.car.load > .7 ? '#ffc400' : '#36d36b'; $('gasfill').style.height = (s.gas || 0) * 100 + '%'; }
+  else if (S === 'finish' && G.play) { const w = G.winner; board.message(human(w.k) && G.mode === 'cpu' ? 'HAI VINTO!' : nameOf(w.k) + ' VINCE', [`Miglior giro ${fmt(G.slots[0].best)} s   ·   uscite di pista: ${G.slots[0].crashes}`, xr ? 'A: rivincita a corsie invertite' : 'Rivincita a corsie invertite', xr ? `B: nuova pista   ·   ${lv}` : 'oppure nuova pista', ...(xr ? [favLine()] : [])]); }
+  else if (G.slots.length) { const P = G.slots.map(s => s.car.s / G.tr.lanes[s.car.lane].len); board.race(G.slots.map((s, i) => ({ name: nameOf(i), color: s.spec.a, lap: s.car.lap + 1, last: s.last, best: s.best, lead: P[i] >= P[1 - i] })), G.laps, xr ? `A riparti  ·  B nuova pista  ·  Y 1/2 giocatori  ·  tieni Y: ${G.fav ? 'togli' : 'salva'} ★` : 'Rilascia prima delle curve'); }
+  const s = G.slots[0]; if (!xr) { const h = G.play && G.toast ? 'T' + G.toast.t + G.toast.l : G.play && S === 'finish' ? (human(G.winner.k) ? 'Hai vinto!' : 'Vince il rivale') : ''; if ($('msg').dataset.k !== h) { $('msg').dataset.k = h; $('msg').innerHTML = G.play && G.toast ? `<b>${G.toast.t}</b>${G.toast.l.join('<br>')}` : h && `<b>${h}</b>Miglior giro ${fmt(G.slots[0].best)} s, uscite di pista: ${G.slots[0].crashes}`; } } if (!xr && s) { $('lap').textContent = `${Math.max(0, Math.min(G.laps, s.car.lap + 1))}/${G.laps}`; $('speed').textContent = (Math.abs(s.st === 'run' ? s.car.v : 0) * 3.6 * 32).toFixed(0); $('best').textContent = fmt(s.best); $('hold').style.width = Math.min(100, (s.st === 'run' ? s.car.load : 0) * 100) + '%'; $('hold').style.background = s.car.load > .9 ? '#ff2418' : s.car.load > .7 ? '#ffc400' : '#36d36b'; $('gasfill').style.height = (s.gas || 0) * 100 + '%'; }
 }
 let last = 0, tick = 0;
 function loop(now, frame) {
@@ -298,18 +326,18 @@ addEventListener('resize', resize);
 
 // ---------- pagina ----------
 $('ar').onclick = enterAR; $('flat').onclick = () => { G.used = []; sound.start(); G.play = true; if (innerWidth < innerHeight) G.cam = 'chase'; document.body.classList.add('play'); resize(); if (G.state === 'race' || G.state === 'finish' || G.state === 'grid') grid(); };
-$('new').onclick = () => newTrack(); $('again').onclick = restart; $('cam').onclick = camMode; $('exit').onclick = () => { G.play = false; if (G.cam !== 'orbit') camera.position.set(2.7, 2.3, 2.9); orbit.target.set(0, .3, 0); G.cam = 'orbit'; sound.hush(); document.body.classList.remove('play'); resize(); };
+$('new').onclick = () => newTrack(); $('again').onclick = restart; $('star').onclick = star; $('favs').onclick = nextFav; $('cam').onclick = camMode; $('exit').onclick = () => { G.play = false; if (G.cam !== 'orbit') camera.position.set(2.7, 2.3, 2.9); orbit.target.set(0, .3, 0); G.cam = 'orbit'; sound.hush(); document.body.classList.remove('play'); resize(); };
 for (const [id, d] of [['prev', -1], ['nextc', 1], ['autoprima', -1], ['autodopo', 1]]) $(id).onclick = () => swapCar(d);
 { const c = $('piatto'); let x0 = null; c.onpointerdown = e => { c.setPointerCapture(e.pointerId); x0 = e.clientX; G.vet.hold = 1; }; c.onpointermove = e => { if (x0 === null) return; G.vet.turn += (e.clientX - x0) * .011; x0 = e.clientX; }; c.onpointerup = c.onpointercancel = () => { x0 = null; if (G.vet) G.vet.hold = 0; }; } // col dito o col mouse l'auto si gira a mano
 const pad = $('gas'), mv = e => { const r = pad.getBoundingClientRect(); input.touch = Math.max(0, Math.min(1, (r.bottom - 12 - e.clientY) / (r.height - 24))); }; pad.onpointerdown = e => { pad.setPointerCapture(e.pointerId); mv(e); }; pad.onpointermove = e => { if (pad.hasPointerCapture(e.pointerId)) mv(e); }; pad.onpointerup = pad.onpointercancel = () => input.touch = 0; pad.oncontextmenu = e => e.preventDefault();
 navigator.xr?.isSessionSupported('immersive-ar').then(ok => { if (ok) { $('ar').hidden = false; $('hint').textContent = 'Controller in mano: poi segui il cerchio giallo a terra.'; $('flat').classList.add('second'); } }).catch(() => {});
 G.step = step; G.stopLoop = () => renderer.setAnimationLoop(null); const saved = (() => { try { return JSON.parse(localStorage.suoni || '{}'); } catch { return {}; } })(); // interruttori dei suoni
 for (const b of document.querySelectorAll('#suoni input')) { b.checked = saved[b.name] !== 0; sound.on[b.name] = +b.checked; b.onchange = () => setSound(b.name, b.checked); }
-const VER = 21; function diary() { $('ver').textContent = `Versione ${VER}. ${memo('diario') || ''}`; } diary(); // se il browser ha in memoria una versione vecchia, passa da solo alla nuova
+const VER = 22; function diary() { $('ver').textContent = `Versione ${VER}. ${memo('diario') || ''}`; } diary(); // se il browser ha in memoria una versione vecchia, passa da solo alla nuova
 fetch('version.json', { cache: 'no-store' }).then(r => r.json()).then(v => { if (v.v > VER && !location.search.includes('agg=' + v.v)) location.replace('?agg=' + v.v); }).catch(() => {});
 G.setLevel = setLevel; G.spot = spot; G.storm = storm; G.rain = rain; G.setSound = setSound; for (const b of document.querySelectorAll('#livello input')) { b.checked = +b.value === G.level; b.onchange = () => setLevel(+b.value); }
-G.newTrack = newTrack; G.swapCar = swapCar; G.useCar = useCar; G.confirmCar = confirmCar; G.GARAGE = GARAGE; G.loop = loop; G.fx = fx; G.restart = restart; G.camMode = camMode; G.input = input; G.sound = sound; G.resize = resize;
-resize(); setRoom(demo.room); renderer.setAnimationLoop(loop);
+G.newTrack = newTrack; G.star = star; G.nextFav = nextFav; G.swapCar = swapCar; G.useCar = useCar; G.confirmCar = confirmCar; G.GARAGE = GARAGE; G.loop = loop; G.fx = fx; G.restart = restart; G.camMode = camMode; G.input = input; G.sound = sound; G.resize = resize;
+favs.ready.then(() => { if (!renderer.xr.isPresenting) { favs.at(onPage()); showFav(); } }); resize(); setRoom(demo.room); renderer.setAnimationLoop(loop);
 G.pick = G.car = Math.max(0, Math.min(GARAGE.length - 1, +memo('auto') || 0)); names();
 Promise.all([loadCars(), initPhysics(), useCar(G.car)]).then(() => {
   const v = G.vet = new Vetrina(renderer, sound); v.label(GARAGE[G.car], G.car, GARAGE.length); v.car(GARAGE[G.car]); document.body.classList.add('ready'); if (APP) return enterAR();

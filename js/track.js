@@ -1,8 +1,8 @@
 // Generatore casuale della pista. Nessuna dipendenza: gira anche in Node per le prove.
 // Unità: metri. Asse Y verso l'alto. Direzione di marcia h → (cos h, 0, sin h).
-import { insidePoly, distPoly } from './geom.js?v=21';
-import { buildSpace, pilotSpots, view } from './space.js?v=21';
-import { atlas, cover, reach, vein, relax } from './vein.js?v=21';
+import { insidePoly, distPoly } from './geom.js?v=22';
+import { buildSpace, pilotSpots, view } from './space.js?v=22';
+import { atlas, cover, reach, vein, relax } from './vein.js?v=22';
 export { insidePoly, distPoly };
 export const W = 0.2, LANE = 0.05, DECK = 0.012, CLEAR = 0.17;
 const DS = 0.03, G_MAX = 0.42, TAU = Math.PI * 2;
@@ -211,6 +211,18 @@ function heights(R, lay, maxH) {
   return null;
 }
 
+/** Le due corsie, ricavate dall'asse della pista e dalla direzione di destra. */
+export function lanesOf(pos, R) {
+  const n = pos.length / 3, f = () => new Float32Array(n * 3), nm = a => { const l = Math.hypot(...a) || 1; return a.map(v => v / l); };
+  return [-LANE, LANE].map(off => {
+    const p = f(), t = f(), K = f(), s = new Float32Array(n + 1); let l = 0;
+    for (let i = 0; i < n * 3; i++) p[i] = pos[i] + R[i] * off;
+    for (let i = 0; i < n; i++) { const j = (i + 1) % n; l += Math.hypot(p[j * 3] - p[i * 3], p[j * 3 + 1] - p[i * 3 + 1], p[j * 3 + 2] - p[i * 3 + 2]); s[i + 1] = l; }
+    for (let i = 0; i < n; i++) { const a = (i - 1 + n) % n, b = (i + 1) % n; const v = nm([0, 1, 2].map(k => p[b * 3 + k] - p[a * 3 + k])); for (let k = 0; k < 3; k++) t[i * 3 + k] = v[k]; }
+    for (let i = 0; i < n; i++) { const a = (i - 2 + n) % n, b = (i + 2) % n, d = (s[(i + 1)] - s[i]) * 4; for (let k = 0; k < 3; k++) K[i * 3 + k] = (t[b * 3 + k] - t[a * 3 + k]) / d; }
+    return { off, len: l, s, pos: p, T: t, K };
+  });
+}
 function build(lay, prof, seed) {
   const { S } = lay, { H, bk } = prof, P = [];
   const add = (x, y, z, h, b, loop) => P.push({ p: [x, y, z], h, b, loop });
@@ -244,14 +256,7 @@ function build(lay, prof, seed) {
   }
   const tr = { seed, n, ds, len, pos, T, U, R: Rr, bank: Float32Array.from(be), loop: Uint8Array.from(lp), feats: [...new Set(lay.feats)], maxH: H.top };
   tr.kh = Float32Array.from(X, (_, i) => wrap(hd[(i + 2) % n] - hd[(i - 2 + n) % n]) / (4 * ds)); // curvatura in pianta
-  tr.lanes = [-LANE, LANE].map(off => {
-    const p = f(), t = f(), K = f(), s = new Float32Array(n + 1); let l = 0;
-    for (let i = 0; i < n * 3; i++) p[i] = pos[i] + Rr[i] * off;
-    for (let i = 0; i < n; i++) { const j = (i + 1) % n; l += Math.hypot(p[j * 3] - p[i * 3], p[j * 3 + 1] - p[i * 3 + 1], p[j * 3 + 2] - p[i * 3 + 2]); s[i + 1] = l; }
-    for (let i = 0; i < n; i++) { const a = (i - 1 + n) % n, b = (i + 1) % n; const v = nm([0, 1, 2].map(k => p[b * 3 + k] - p[a * 3 + k])); for (let k = 0; k < 3; k++) t[i * 3 + k] = v[k]; }
-    for (let i = 0; i < n; i++) { const a = (i - 2 + n) % n, b = (i + 2) % n, d = (s[(i + 1)] - s[i]) * 4; for (let k = 0; k < 3; k++) K[i * 3 + k] = (t[b * 3 + k] - t[a * 3 + k]) / d; }
-    return { off, len: l, s, pos: p, T: t, K };
-  });
+  tr.lanes = lanesOf(pos, Rr);
   return tr;
 }
 

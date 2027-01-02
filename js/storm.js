@@ -1,7 +1,7 @@
 // La nuvoletta dispettosa: gira sopra la pista, segna dove colpirà e poi lancia il fulmine. Chi è nel segno resta senza corrente per un attimo.
 // Bagliori piccoli e morbidi: niente lampi a tutto campo, che nel visore danno fastidio.
 import * as THREE from 'three';
-import { Clouds, NOISE, noiseTex } from './nuvola.js?v=21';
+import { Clouds, NOISE, noiseTex } from './nuvola.js?v=22';
 export const STORM = [{ every: 15, warn: 2, dodge: .3 }, { every: 10, warn: 1.7, dodge: .55 }, { every: 6.5, warn: 1.4, dodge: .8 }]; // Facile, Media, Difficile: pausa tra i colpi, preavviso, quanto spesso il rivale schiva
 export const ZONE = .3, STUN = .9; // mezza lunghezza del tratto colpito (m di pista), secondi senza corrente
 const M = new THREE.Matrix4(), SEG = 10, R = new THREE.Vector3(), N = new THREE.Vector3(), V = THREE.Vector3, UP = new V(0, 1, 0), rnd = (a, b) => a + Math.random() * (b - a), wrap = (d, L) => ((d % L) + L * 1.5) % L - L / 2;

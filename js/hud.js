@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { A, skin } from './arte.js?v=21';
+import { A, skin } from './arte.js?v=22';
 const F = '"Arial Black","Roboto Black",Roboto,Arial,sans-serif';
 export const fmt = t => t == null || !isFinite(t) ? '–' : t.toFixed(2).replace('.', ',');
 export class Board {
@@ -8,7 +8,11 @@ export class Board {
     this.mesh = new THREE.Mesh(new THREE.PlaneGeometry(.66, .2836), new THREE.MeshBasicMaterial({ map: this.t, transparent: true, toneMapped: false })); this.key = '';
   }
   frame(col = '#d8160f') { const x = this.x; x.clearRect(0, 0, 1024, 440); x.fillStyle = '#121318'; x.beginPath(); x.roundRect(6, 6, 1012, 428, 34); x.fill(); x.lineWidth = 10; x.strokeStyle = col; x.stroke(); }
-  text(s, X, Y, size, col = '#fff', al = 'left', w = 960) { const x = this.x; x.font = `900 ${size}px ${F}`; x.textAlign = al; x.textBaseline = 'alphabetic'; x.fillStyle = col; x.fillText(s, X, Y, w); }
+  text(s, X, Y, size, col = '#fff', al = 'left', w = 960) { const x = this.x; x.font = `900 ${size}px ${F}`; x.textAlign = al; x.textBaseline = 'alphabetic'; x.fillStyle = col; if (!s.includes('★')) return x.fillText(s, X, Y, w);
+    // la stella si disegna: nel carattere dell'app per Quest può mancare
+    const P = s.split('★'), d = size * .86, W = P.map(q => x.measureText(q).width), tot = W.reduce((a, b) => a + b, 0) + d * (P.length - 1), k = Math.min(1, w / tot); x.save(); x.translate(X, Y); x.scale(k, 1); x.textAlign = 'left';
+    let u = al === 'center' ? -tot / 2 : al === 'right' ? -tot : 0; P.forEach((q, i) => { x.fillText(q, u, 0); u += W[i]; if (i === P.length - 1) return; x.beginPath(); for (let j = 0; j < 10; j++) { const r = d * (j % 2 ? .2 : .48), a = j * Math.PI / 5; x.lineTo(u + d / 2 + Math.sin(a) * r, -size * .34 - Math.cos(a) * r); } x.closePath(); x.fill(); u += d; }); x.restore();
+  }
   message(title, lines, col = '#ffd400') { const k = title + lines.join('|') + col; if (k === this.key) return; this.key = k; this.frame(); this.text(title, 512, 108, 74, col, 'center'); lines.forEach((l, i) => this.text(l, 512, 186 + i * 58, 38, '#f3efe4', 'center')); this.t.needsUpdate = true; }
   race(rows, laps, foot) {
     const k = JSON.stringify([rows, foot]); if (k === this.key) return; this.key = k; this.frame();

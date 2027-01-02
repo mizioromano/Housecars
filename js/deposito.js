@@ -1,8 +1,8 @@
 // Dove si conserva la mappa della casa: IndexedDB nel browser; nell'app per Quest, che non ce l'ha, localStorage con i numeri compressi.
 const DB = 'housecars', KEY = 'casa';
 const db = (mode, f) => new Promise((ok, no) => { const o = indexedDB.open(DB, 1); o.onupgradeneeded = () => o.result.createObjectStore('m'); o.onerror = () => no(o.error); o.onsuccess = () => { const t = o.result.transaction('m', mode), q = f(t.objectStore('m')); t.oncomplete = () => { o.result.close(); ok(q.result); }; t.onerror = t.onabort = () => no(t.error); }; });
-const text = a => { const b = new Uint8Array(a.buffer, a.byteOffset, a.byteLength); let s = ''; for (let i = 0; i < b.length; i += 8192) s += String.fromCharCode(...b.subarray(i, i + 8192)); return btoa(s); };
-const bytes = s => Uint8Array.from(atob(s), c => c.charCodeAt(0)).buffer;
+export const text = a => { const b = new Uint8Array(a.buffer, a.byteOffset, a.byteLength); let s = ''; for (let i = 0; i < b.length; i += 8192) s += String.fromCharCode(...b.subarray(i, i + 8192)); return btoa(s); };
+export const bytes = s => Uint8Array.from(atob(s), c => c.charCodeAt(0)).buffer;
 
 /** Mappa in testo: i vertici diventano interi a 16 bit (errore sotto il millimetro in una stanza). */
 export function encode(map) {
@@ -20,3 +20,6 @@ const local = {
   async del() { localStorage.removeItem(KEY); },
 };
 export const store = typeof indexedDB === 'undefined' ? local : { get: () => db('readonly', s => s.get(KEY)), put: m => db('readwrite', s => s.put(m, KEY)), del: () => db('readwrite', s => s.delete(KEY)) };
+const fav = 'preferite';
+/** Le piste preferite: testo JSON, accanto alla mappa ma separate, così rileggere la casa non le tocca. */
+export const shelf = typeof indexedDB === 'undefined' ? { async get() { return localStorage.getItem(fav); }, async put(s) { localStorage.setItem(fav, s); } } : { get: () => db('readonly', s => s.get(fav)), put: v => db('readwrite', s => s.put(v, fav)) };

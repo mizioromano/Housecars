@@ -1,6 +1,6 @@
 // Tratti di pista sotto la pioggia: l'asfalto è bagnato e lucido, la tenuta cala davvero (track.wet in slotcar.js) e chi non rallenta scivola fuori.
 import * as THREE from 'three';
-import { Clouds, NOISE, noiseTex } from './nuvola.js?v=21';
+import { Clouds, NOISE, noiseTex } from './nuvola.js?v=22';
 export const RAIN = [{ n: 1, mu: .77 }, { n: 2, mu: .7 }, { n: 3, mu: .58 }]; // Facile, Media, Difficile: quante zone, tenuta laterale (sull'asciutto ci si ribalta a 1,26)
 /** Sceglie curve in piano, lontane dal via e mai prima di un giro della morte, dove serve velocità. Ritorna [{a, b}] in campioni. */
 export function wetZones(tr, count, rnd = Math.random) {

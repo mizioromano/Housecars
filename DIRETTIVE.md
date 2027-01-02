@@ -42,3 +42,8 @@ Tre brani dell'utente, fatti con Lyria: titolo, menu e gara (`js/musica.js`, mon
 - Il visore può dare alle stanze quote diverse (anche 40 cm): fino a 60 cm è lo stesso piano, e si usano tutte le stanze.
 - Pista e auto il 15% più grandi del vero (scala 1,15), più piccole solo se serve per raggiungere altre stanze. I tracciati non si accorciano apposta.
 - A Facile il rivale è lento ed esce quasi a ogni giro: un giocatore normale deve vincere quasi sempre (`node tools/rivale.mjs`).
+
+## Piste preferite (2027-01-02, dalla versione 22)
+- L'utente vuole salvare le piste preferite, legate alla casa in cui si gioca: ogni casa ha le sue e non si mescolano.
+- La pista si salva nelle coordinate della casa (js/preferite.js) e torna nello stesso punto. Se ora c'è un mobile sul percorso si salta e si dice.
+- Comandi: tenere premuto Y salva o toglie, tenere premuto B passa alla prossima preferita. Prova: node tools/preferite.mjs.
