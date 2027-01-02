@@ -93,9 +93,9 @@ export function autopilot(car, skill, blind) {
 }
 /** Livelli del rivale. skill: quanto si avvicina al limite; giri: ogni quanti giri, in media, sbaglia e vola fuori; attesa: quanto aspetta chi è indietro; bagnato: quanto spesso non si accorge della pioggia. */
 export const LEVELS = [
-  { name: 'Facile', skill: .72, var: .07, giri: 1.5, esita: 1.2, attesa: .2, bagnato: .12 },
-  { name: 'Media', skill: .81, var: .06, giri: 4, esita: .5, attesa: .08, bagnato: .05 },
-  { name: 'Difficile', skill: .92, var: .03, giri: 10, esita: .12, attesa: 0, bagnato: .015 },
+  { name: 'Facile', skill: .60, var: .10, giri: .7, esita: 2, attesa: .3, bagnato: .3 },
+  { name: 'Media', skill: .73, var: .07, giri: 2.4, esita: .7, attesa: .08, bagnato: .05 },
+  { name: 'Difficile', skill: .88, var: .05, giri: 6, esita: .2, attesa: 0, bagnato: .015 },
 ];
 const loopAhead = c => { const t = c.track; for (let k = 0; k < 1.4 / t.ds; k += 3) if (t.loop[(c.i + k) % t.n]) return true; return false; };
 const rainAhead = c => { const t = c.track; if (!t.wet) return false; for (let k = 0; k < 1.1 / t.ds; k += 3) if (t.wet[(c.i + k) % t.n]) return true; return false; };

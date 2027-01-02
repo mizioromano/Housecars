@@ -36,3 +36,9 @@ Alcune curve sono bagnate: la tenuta laterale e la frenata calano nella fisica v
 
 ## Musiche
 Tre brani dell'utente, fatti con Lyria: titolo, menu e gara (`js/musica.js`, montaggio in `tools/musica.py`). La regola dei soli suoni registrati vale per l'auto, non per le musiche. In gara la musica sta sotto il rumore delle auto. Si spegne dalla pagina, sotto "Suoni", o premendo lo stick in AR. La musica segue `G.schermo`: 'titolo' o 'menu' quando è aperto uno di quei due schermi, null altrimenti.
+
+## Mappa, porte, grandezza e rivale (2027-01-02, dopo la versione 20)
+- La pista attraversa le porte della mappa anche se sono chiuse: niente rilevazione della porta e niente domande al giocatore. Conta solo la mappa della casa, mai muri e mobili.
+- Il visore può dare alle stanze quote diverse (anche 40 cm): fino a 60 cm è lo stesso piano, e si usano tutte le stanze.
+- Pista e auto il 15% più grandi del vero (scala 1,15), più piccole solo se serve per raggiungere altre stanze. I tracciati non si accorciano apposta.
+- A Facile il rivale è lento ed esce quasi a ogni giro: un giocatore normale deve vincere quasi sempre (`node tools/rivale.mjs`).

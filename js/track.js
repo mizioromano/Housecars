@@ -1,8 +1,8 @@
 // Generatore casuale della pista. Nessuna dipendenza: gira anche in Node per le prove.
 // Unità: metri. Asse Y verso l'alto. Direzione di marcia h → (cos h, 0, sin h).
-import { insidePoly, distPoly } from './geom.js?v=20';
-import { buildSpace, pilotSpots, view } from './space.js?v=20';
-import { atlas, cover, reach, vein, relax } from './vein.js?v=20';
+import { insidePoly, distPoly } from './geom.js?v=21';
+import { buildSpace, pilotSpots, view } from './space.js?v=21';
+import { atlas, cover, reach, vein, relax } from './vein.js?v=21';
 export { insidePoly, distPoly };
 export const W = 0.2, LANE = 0.05, DECK = 0.012, CLEAR = 0.17;
 const DS = 0.03, G_MAX = 0.42, TAU = Math.PI * 2;
@@ -258,7 +258,7 @@ function build(lay, prof, seed) {
 /** Crea una pista che sta tutta nello spazio libero della casa. Se non ci entra la rimpicciolisce (tr.scale). tr.pilot è il posto da cui guidare, in metri nella casa.
  *  valid(track) può scartare una pista. */
 export function generate(room, seed, valid = () => true) {
-  const R = makeRng(seed), full = [1, .85, .72, .6, .5], small = [.8, .6, .5, .42, .35]; let best = null; room = { obstacles: [], ...room };
+  const R = makeRng(seed), full = [1.15, 1.05, .96, .82, .7, .6], small = [.96, .8, .68, .56, .45, .35]; let best = null; room = { obstacles: [], ...room };
   // dal migliore al ripiego: tutta la pista in vista; altra zona della casa; pista più piccola e vista parziale; senza i dettagli della scansione, che può essere imprecisa
   const t0 = Date.now(); for (const [alt, scales, vis, off, rough] of [[0, full, .97, .36], [1, full, .97, .36], [0, small, .4, .24], [1, small, .4, .24], [2, small, .4, .24], [0, small, .4, .24, 1], [1, small, .4, .24, 1]]) {
     if (rough && !room.hits?.length || best && Date.now() - t0 > 9000) continue; const space = buildSpace(rough ? { ...room, hits: null } : room, alt); if (!space.rooms.length) continue;
@@ -272,7 +272,8 @@ function attempt(R, room, space, seed, valid, scales, vis, off) {
   const map = atlas(space, room.used), spots = pilotSpots(space, R), can = scales.map(k => reach(map, k)), all = Math.max(...can), many = space.rooms.length > 1, base = room.base || 0; let best = null;
   if (vis < .9 || !spots.length) { const c = space.cells(.12); for (let i = 0; i < 4 && c.length; i++) spots.push(c[Math.floor(R() * c.length)]); if (room.player) spots.push([...room.player, -1]); } if (!spots.length) return null;
   const began = Date.now(); for (const k of scales) {
-    if (best && Date.now() - began > 9000) break; if (best && best.rooms < all && can[scales.indexOf(k)] <= best.rooms) continue; // qui non si guadagnerebbe nessuna stanza
+    if (best && Date.now() - began > 9000) break; if (k < .9 && vis > .9 && best?.rooms >= all) break; // più piccola solo se serve a raggiungere altre stanze
+    if (best && best.rooms < all && can[scales.indexOf(k)] <= best.rooms) continue; // qui non si guadagnerebbe nessuna stanza
     const cells = space.cells(AIR * k); if (cells.length * .0025 < .1 * k * k) continue;
     const by = {}; for (const [x, z, r] of cells) (by[r] ??= []).push([x / k, z / k, r]); const rooms = space.rooms.filter(r => by[r]); if (!rooms.length) continue; const wide = rooms.reduce((a, r) => by[r].length > by[a].length ? r : a);
     const doors = space.doors.filter(d => by[d.a] && by[d.b] && d.w > 2 * (LEG + GATE) * k + .05).map(d => ({ ...d, x: d.x / k, z: d.z / k, n0: d.n0 / k, n1: d.n1 / k }));
@@ -289,14 +290,14 @@ function attempt(R, room, space, seed, valid, scales, vis, off) {
       // Dal posto pilota si deve vedere tutta la pista; se passa in più stanze, la parte più grande possibile.
       const w = view(space, pilot, lay.S.filter((_, i) => i % 4 === 0).map((q, i) => [q.x * k, q.z * k, prof.H[i * 4] * k + .03])); if (w.vis < (lay.rooms > 1 ? .18 : vis)) continue;
       const cov = cover(map, lay.S.filter((_, i) => i % 5 === 0).map(q => [q.x * k, q.z * k])); // più casa si usa, meglio è
-      cand.push({ lay, prof, pilot, w, cov, score: lay.rooms / all * 30 + cov * 16 - Math.abs(lay.sig - want) * (many ? .2 : .35) + w.vis * 5 + lay.loops * 3.5 + Math.min(3, lay.cross) * 2.6 + (lay.helix ? 1.8 : 0) + lay.feats.filter(f => f === 'parabolica').length * .5 - Math.max(0, w.spread - 1.9) * 3 + R() * 2.5 });
+      const long = Math.min(32, lay.S.reduce((a, q) => a + q.ds, 0) * k) * .5; cand.push({ lay, prof, pilot, w, cov, long, score: long + lay.rooms / all * 30 + cov * 16 - Math.abs(lay.sig - want) * (many ? .2 : .35) + w.vis * 5 + lay.loops * 3.5 + Math.min(3, lay.cross) * 2.6 + (lay.helix ? 1.8 : 0) + lay.feats.filter(f => f === 'parabolica').length * .5 - Math.max(0, w.spread - 1.9) * 3 + R() * 2.5 });
     }
     cand.sort((a, b) => b.score - a.score);
     for (const c of cand) {
-      const fun = Math.min(9, c.lay.sig) + c.lay.loops * 2.5 + (c.lay.helix ? 1 : 0) + c.lay.cross + c.lay.rooms / all * 30 + c.cov * 14 - (1 - k) * 5; if (best && fun <= best.fun) continue;
+      const fun = Math.min(9, c.lay.sig) + c.lay.loops * 2.5 + (c.lay.helix ? 1 : 0) + c.lay.cross + c.lay.rooms / all * 30 + c.cov * 14 - (1.15 - k) * 14 + c.long; if (best && fun <= best.fun) continue;
       const tr = build(c.lay, c.prof, seed); if (!valid(tr)) continue; best = Object.assign(tr, { fun, cover: c.cov, scale: k, pilot: c.pilot.slice(0, 2), view: c.w, rooms: c.lay.rooms }); break;
     }
-    if (best && best.fun >= 26 && (best.rooms >= all || k <= .6) && (best.cover > .6 || !many && best.cover > .4 || k <= .72)) break; // una pistina minuscola non basta: si prova anche con pezzi più piccoli
+    if (best && best.fun >= 26 && (best.rooms >= all || k <= .6) && (best.cover > .6 || !many && best.cover > .4 || k <= .84)) break; // una pistina minuscola non basta: si prova anche con pezzi più piccoli
   }
   return best;
 }
