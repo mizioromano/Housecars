@@ -30,3 +30,9 @@ Lo stesso gioco diventa un APK con `node tools/apk.mjs`. Il confine lo toglie il
 
 ## Nuvoletta con i fulmini
 Gira sopra la pista e prima di colpire segna in giallo il tratto: frenando o accelerando si evita. Chi è nel tratto resta senza corrente 0,9 s, rivale compreso. Frequenza e preavviso seguono la difficoltà (`STORM` in `js/storm.js`). Niente lampi a tutto campo. Non colpisce nel giro della morte né subito prima.
+
+## Tratti con la pioggia
+Alcune curve sono bagnate: la tenuta laterale e la frenata calano nella fisica vera (`track.wet`), chi non rallenta scivola fuori in testacoda, rivale compreso. Numero di zone e scivolosità seguono la difficoltà (`RAIN` in `js/rain.js`). Mai prima di un giro della morte. Asfalto lucido, nuvole e pioggia si vedono da lontano e non coprono la pista. Suono: registrazione vera, un fruscio continuo. Prove: `node tools/pioggia.mjs`.
+
+## Musiche
+Tre brani dell'utente, fatti con Lyria: titolo, menu e gara (`js/musica.js`, montaggio in `tools/musica.py`). La regola dei soli suoni registrati vale per l'auto, non per le musiche. In gara la musica sta sotto il rumore delle auto. Si spegne dalla pagina, sotto "Suoni", o premendo lo stick in AR. La musica segue `G.schermo`: 'titolo' o 'menu' quando è aperto uno di quei due schermi, null altrimenti.

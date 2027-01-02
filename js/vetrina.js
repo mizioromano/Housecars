@@ -1,7 +1,7 @@
 // Titolo iniziale e scelta dell'auto: un piccolo palco in 3D. In AR sta nella stanza davanti al giocatore, sulla pagina ha una scena e una luce sue.
 import * as THREE from 'three';
-import { A, skin } from './arte.js?v=16';
-import { CarModel, TIPO } from './cars.js?v=16';
+import { A, skin } from './arte.js?v=17';
+import { CarModel, TIPO } from './cars.js?v=17';
 
 const V3 = THREE.Vector3, F = '"Arial Black","Roboto Black",Roboto,Arial,sans-serif', clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x)), out = t => 1 - (1 - t) ** 3, back = t => 1 + 2.2 * (t - 1) ** 3 + 1.2 * (t - 1) ** 2;
 const LX = [-.5928, -.4332, -.2776, -.1303, .0121, .1592, .3052, .4511, .5959], LY = .222, LZ = -.10; // posto di ogni lettera, da tools/blender/titolo.py
@@ -82,10 +82,10 @@ export class Vetrina {
 
   // ---------- stati ----------
   /** Il titolo: dura pochi secondi, poi chiama end. Si può saltare con skip(). */
-  title(end) { this.mode = 'titolo'; this.t = 0; this.sn = this.hitL = this.zz = 0; this.end = end; this.root.visible = this.show.visible = true; this.pick.visible = false; this.place(); this.pose(0); this.sound.music?.('titolo'); }
+  title(end) { this.mode = 'titolo'; this.t = 0; this.sn = this.hitL = this.zz = 0; this.end = end; this.root.visible = this.show.visible = true; this.pick.visible = false; this.place(); this.pose(0); }
   skip() { if (this.mode === 'titolo' && this.t > .5) this.t = Math.max(this.t, END - .35); }
-  choose() { if (this.mode === 'scelta') return; this.mode = 'scelta'; this.t = 0; this.root.visible = this.pick.visible = true; this.show.visible = false; this.place(); this.sound.music?.('menu'); }
-  close() { this.mode = null; this.root.visible = false; this.at = null; this.sound.music?.(null); }
+  choose() { if (this.mode === 'scelta') return; this.mode = 'scelta'; this.t = 0; this.root.visible = this.pick.visible = true; this.show.visible = false; this.place(); }
+  close() { this.mode = null; this.root.visible = false; this.at = null; }
   get open() { return !!this.mode; }
   tick(dt) {
     if (!this.mode) return; this.t += dt; if (this.mode === 'titolo') { this.pose(this.t); if (this.t >= END) { const e = this.end; this.end = null; this.show.visible = false; this.mode = null; e?.(); } return; }

@@ -2,8 +2,8 @@
 // pista, pavimento, mobili e pareti veri della stanza, e travolge i birilli.
 import * as THREE from 'three';
 import RAPIER from '../vendor/rapier.js';
-import { W, DECK, LANE } from './track.js?v=16';
-import { openWalls } from './geom.js?v=16';
+import { W, DECK, LANE } from './track.js?v=17';
+import { openWalls } from './geom.js?v=17';
 export const initPhysics = () => RAPIER.init();
 const STEP = 1 / 100;
 
@@ -34,6 +34,7 @@ export class Crash {
     m.level(); m.group.position.copy(p).addScaledVector(Y, .004); m.group.quaternion.copy(q);
     const b = c.b, o = -car.side, v = Z.clone().multiplyScalar(car.v * .96), w = new THREE.Vector3();
     if (car.crashed === 'roll') { v.addScaledVector(X, o * (.15 + car.tiltV * .02)).addScaledVector(Y, .25 + Math.min(.5, car.v * .12)); w.copy(Z).multiplyScalar(car.side * (6 + Math.min(14, car.tiltV))).addScaledVector(Y, car.side * 2.5); }
+    if (car.crashed === 'slide') { v.addScaledVector(X, o * .12).addScaledVector(Y, .14); w.copy(Y).multiplyScalar(-Math.sign(car.lat || 1) * (4 + car.v * 2)); } // sul bagnato parte in testacoda, senza ribaltarsi
     b.setBodyType(RAPIER.RigidBodyType.Dynamic, true); b.setTranslation(m.group.position, true); b.setRotation(m.group.quaternion, true); b.setLinvel(v, true); b.setAngvel(w, true);
     Object.assign(c, { free: true, still: 0, t: 0, hit: 0 }); c.lv.copy(v);
   }

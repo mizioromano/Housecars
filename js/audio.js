@@ -1,10 +1,11 @@
 // Suoni: solo registrazioni vere (ferro che striscia, ingranaggio, urti, plastica, pubblico),
 // collocate nello spazio con il riverbero di una stanza. I file nascono da tools/audio.py.
-const SHOTS = 'dadi1 dadi2 dadi3 plastica1 plastica2 plastica3 legno1 legno2 legno3 colpo1 colpo2 colpo3 asse1 asse2 asse3 incastro1 incastro2 incastro3 incastro4 incastro5 ferro stridio ingranaggio semaforo1 semaforo2 semaforo3 via.mp3 petardo.mp3 applausi.mp3 folla.mp3'.split(' ');
+import { Music } from './musica.js?v=17';
+const SHOTS = 'dadi1 dadi2 dadi3 plastica1 plastica2 plastica3 legno1 legno2 legno3 colpo1 colpo2 colpo3 asse1 asse2 asse3 incastro1 incastro2 incastro3 incastro4 incastro5 ferro stridio ingranaggio semaforo1 semaforo2 semaforo3 via.mp3 petardo.mp3 applausi.mp3 folla.mp3 pioggia'.split(' ');
 const rnd = (a, b) => a + Math.random() * (b - a), pick = (n, k) => n + (1 + Math.floor(Math.random() * k));
 
 export class Sound {
-  on = { ferro: 1, ingranaggio: 1, stridio: 1, rivale: 1, urti: 1 }; // interruttori della pagina
+  on = { ferro: 1, ingranaggio: 1, stridio: 1, rivale: 1, urti: 1, pioggia: 1, musica: 1 }; // interruttori della pagina
   /** ctx facoltativo: serve alle prove con OfflineAudioContext. */
   start(ctx) {
     if (this.c) { this.c.resume?.(); return this.ready; }
@@ -13,7 +14,8 @@ export class Sound {
     let lim; try { lim = c.createDynamicsCompressor(); lim.threshold.value = -9; lim.knee.value = 8; lim.ratio.value = 9; lim.attack.value = .002; lim.release.value = .16; } catch { lim = c.createGain(); lim.gain.value = .6; } lim.connect(c.destination); // l'app per Quest non ha il compressore: volume più prudente
     this.out = c.createGain(); this.out.gain.value = .85; this.out.connect(lim);
     const rv = c.createConvolver(), g = c.createGain(); rv.buffer = this.room(); g.gain.value = .3; rv.connect(g).connect(lim); this.rev = c.createGain(); this.rev.connect(rv);
-    return this.ready = Promise.all(SHOTS.map(async f => { const n = f.replace('.mp3', ''), r = await fetch(new URL(`../assets/audio/${f.includes('.') ? f : f + '.wav'}`, import.meta.url)); if (!r.ok) throw new Error(f); this.B[n] = await c.decodeAudioData(await r.arrayBuffer()); })).then(() => { this.cars = [this.motor(0), this.motor(1)]; }).catch(e => console.warn('Audio non disponibile:', e.message));
+    this.tune = new Music(c, this.out); this.tune.on = !!this.on.musica; this.tune.play(this.song ?? null);
+    return this.ready = Promise.all(SHOTS.map(async f => { const n = f.replace('.mp3', ''), r = await fetch(new URL(`../assets/audio/${f.includes('.') ? f : f + '.wav'}`, import.meta.url)); if (!r.ok) throw new Error(f); this.B[n] = await c.decodeAudioData(await r.arrayBuffer()); })).then(() => { this.cars = [this.motor(0), this.motor(1)]; const s = this.loop('pioggia', .9), g = this.gain(), lp = this.filt('lowpass', 2600, .5); s.connect(lp).connect(g).connect(this.out); this.wet = { g, lp }; }).catch(e => console.warn('Audio non disponibile:', e.message));
   }
   room() { // riverbero corto da salotto: prime riflessioni + coda che si scurisce
     const c = this.c, n = Math.floor(c.sampleRate * .42), b = c.createBuffer(2, n, c.sampleRate);
@@ -40,7 +42,11 @@ export class Sound {
     set(m.screech.src.playbackRate, .75 + .3 * x, .05); set(m.screech.g.gain, on.stridio * run * (.12 * x ** 2 + .5 * bite * Math.min(1, v)), .05); // in curva, quando la coda scivola, il ferro stride
     set(m.gear.src.playbackRate, Math.max(.4, (.55 + .6 * x) * (k ? 1.06 : 1)), .04); set(m.gear.g.gain, on.ingranaggio * run * (.10 + .10 * gas) * Math.min(1, v * 2), .05);
   }
-  hush() { this.cars?.forEach((m, k) => this.car(k, 0, 0, 0)); }
+  /** Musica voluta adesso: 'titolo' | 'menu' | 'gara' | null. Si può chiamare di continuo, anche prima di start(). */
+  music(n) { this.song = n; if (this.tune) { this.tune.set(!!this.on.musica); this.tune.play(n); } }
+  /** Pioggia: un fruscio che cresce avvicinandosi alla nuvola; quando l'auto è sul bagnato si sente anche l'acqua sotto le ruote. */
+  rain(d, v) { if (!this.wet) return; const t = this.c.currentTime, on = this.on.pioggia; this.wet.g.gain.setTargetAtTime(on * ((isFinite(d) ? .16 / (1 + d * d * .8) : 0) + .16 * Math.min(1, v / 2.5)), t, .15); this.wet.lp.frequency.setTargetAtTime(2200 + 2200 * Math.min(1, v / 3), t, .1); }
+  hush() { this.rain(Infinity, 0); this.cars?.forEach((m, k) => this.car(k, 0, 0, 0)); }
   play(n, { pos, to, vol = 1, rate = 1, delay = 0, dur } = {}) {
     const b = this.B?.[n]; if (!b || !this.on.urti) return; const c = this.c, s = c.createBufferSource(), g = this.gain(vol), t = c.currentTime + delay; s.buffer = b; s.playbackRate.value = rate; s.connect(g);
     if (to) g.connect(to); else if (pos) { const p = this.pan(pos); g.connect(p); s.onended = () => p.disconnect(); } else { g.connect(this.out); g.connect(this.rev); }
