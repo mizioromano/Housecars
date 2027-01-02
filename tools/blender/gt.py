@@ -117,8 +117,7 @@ tubo('nolder', [sopra(x, -6.72, .06) for x in [2.5 * (i / 12 - 1) for i in range
 griglia('lama', [[G(x * 2.35, h, 6.72 - .28 * x * x + o) for x in [i / 8 - 1 for i in range(17)]] for h, o in ((.66, -.35), (.66, .10), (.60, .10), (.60, -.35))], NER, .6)
 # ---- cupola con finestrature
 Gs = [2.75 - 8.15 * i / 38 for i in range(39)]; An = [math.pi * j / 32 for j in range(33)]
-cup = griglia('cupola', [[cupola(f, a) for a in An] for f in Gs], VER, 1.15); bpy.context.view_layer.objects.active = cup; m = cup.modifiers.new('s', 'SOLIDIFY'); m.thickness = .07; m.offset = 1
-bpy.ops.object.modifier_apply(modifier='s')
+cup = griglia('cupola', [[cupola(f, a) for a in An] for f in Gs], VER, 1.15); spessore(cup, .07, 1)
 bm = bmesh.new(); bm.from_mesh(cup.data); bmesh.ops.recalc_face_normals(bm, faces=bm.faces); bm.to_mesh(cup.data); bm.free()
 if max(v.co.z for v in cup.data.vertices) > 3.52: print('ATTENZIONE spessore verso fuori')
 def prisma(name, poly, asse, da, a, r=.12):
@@ -179,7 +178,7 @@ pl = [pezza('plexi', lambda n, s=s: [[(lambda a, b: sopra(s * (1.98 + a * math.s
 vetro = unisci([vetro] + pl, 'vetro')
 L = .78
 def fianco(s): return lambda n: [[G(s * (lato(1.48 + (i / n * 2 - 1) * .68, .32 - s * (j / n * 2 - 1) * .68) + .02), 1.48 + (i / n * 2 - 1) * .68, .32 - s * (j / n * 2 - 1) * .68) for j in range(n + 1)] for i in range(n + 1)]
-num = unisci([pezza('a', fianco(1), VER), pezza('b', fianco(-1), VER), pezza('c', lambda n: [[sopra(-(-1) * (j / n * 2 - 1) * .8 * -1, 5.1 + (i / n * 2 - 1) * -.8, .02) for j in range(n + 1)] for i in range(n + 1)], VER)], 'num')
+num = unisci([pezza('a', fianco(1), VER), pezza('b', fianco(-1), VER), pezza('c', lambda n: [[sopra((j / n * 2 - 1) * .8, 5.1 + (i / n * 2 - 1) * -.8, .02) for j in range(n + 1)] for i in range(n + 1)], VER)], 'num')
 for o, fuori in ((num, G(0, .8, 1)), (vetro, G(0, 1.5, 0))):
     for p in o.data.polygons:
         if p.normal.dot(p.center - fuori) < 0: p.flip()

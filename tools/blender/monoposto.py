@@ -181,7 +181,7 @@ def fianco(s):
             out.append(r)
         return out
     return f
-num = unisci([pezza('a', fianco(1), VER), pezza('b', fianco(-1), VER), pezza('c', lambda n: [[sopra((j / n * 2 - 1) * .62, 3.55 + (i / n * 2 - 1) * .62, .02) for j in range(n + 1)] for i in range(n + 1)], VER)], 'num')
+num = unisci([pezza('a', fianco(1), VER), pezza('b', fianco(-1), VER), pezza('c', lambda n: [[sopra(-(j / n * 2 - 1) * .62, 3.55 + (i / n * 2 - 1) * .62, .02) for j in range(n + 1)] for i in range(n + 1)], VER)], 'num')
 solo(num); bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.select_all(action='SELECT'); bpy.ops.mesh.normals_make_consistent(inside=False); bpy.ops.object.mode_set(mode='OBJECT')
 for p in num.data.polygons:
     if p.normal.z < 0 and abs(p.normal.z) > .5: p.flip()

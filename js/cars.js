@@ -1,22 +1,33 @@
-// Le automobili: una GT e una monoposto degli anni '60, modellate e cotte in Blender (tools/blender). Un solo modello, tante livree.
+// Le automobili: sei modelli di fantasia fatti e cotti in Blender (tools/blender), ognuno con più livree.
 import * as THREE from 'three';
-import { CAR } from './slotcar.js?v=15';
-import { A, loadArt, skin } from './arte.js?v=15';
+import { CAR } from './slotcar.js?v=16';
+import { A, loadArt, skin } from './arte.js?v=16';
 
+export const TIPO = { gt: "Endurance anni '60", f1: "Gran premio anni '60", barchetta: "Sport anni '50", rally: "Rally anni '80", prototipo: "Endurance anni '80", muscolo: "Americana anni '70" };
+// sei modelli, due livree ciascuno: scorrendo cambia sempre anche la forma
 export const GARAGE = [
   { model: 'gt', name: 'GT rosso corsa', a: '#c40a08', b: '#0c0c0e', n: 7 },
+  { model: 'rally', name: 'Rally bianca', a: '#e9e7e0', b: '#d3140d', n: 11 },
   { model: 'f1', name: 'Monoposto verde', a: '#0b4a2b', b: '#ffcf1a', n: 25 },
-  { model: 'gt', name: 'GT blu notte', a: '#0a37b8', b: '#e9e9ea', n: 3 },
+  { model: 'muscolo', name: 'Coupé arancio', a: '#e8560a', b: '#0d0d0f', n: 70 },
+  { model: 'barchetta', name: 'Barchetta argento', a: '#aeb4ba', b: '#b3100b', n: 22 },
+  { model: 'prototipo', name: 'Prototipo blu', a: '#0a2f9c', b: '#f3f1ea', n: 1 },
+  { model: 'gt', name: 'GT avorio', a: '#ddd6c0', b: '#0c5a3c', n: 6 },
+  { model: 'rally', name: 'Rally blu', a: '#0d2f86', b: '#ffc400', n: 5 },
   { model: 'f1', name: 'Monoposto rossa', a: '#c4120c', b: '#f5f2ea', n: 27 },
-  { model: 'gt', name: 'GT giallo sole', a: '#f2a900', b: '#101012', n: 46 },
-  { model: 'f1', name: 'Monoposto azzurra', a: '#1c74d6', b: '#f5f2ea', n: 2 },
-  { model: 'gt', name: 'GT bianco perla', a: '#e8e6df', b: '#b00d0d', n: 12 },
+  { model: 'muscolo', name: 'Coupé blu notte', a: '#0b2352', b: '#eeeae0', n: 43 },
+  { model: 'barchetta', name: 'Barchetta rossa', a: '#b00a08', b: '#f1ede2', n: 46 },
+  { model: 'prototipo', name: 'Prototipo giallo', a: '#f2b200', b: '#0f0f12', n: 18 },
 ];
 export const loadCars = loadArt;
 // perno della guida, ingombri per la fisica, ruote: [x, z, raggio]
 const SPEC = {
   gt: { pin: .052, half: [.034, .0175, .069], front: [.0272, .0415, .0122], rear: [.0262, -.039, .0134] },
   f1: { pin: .056, half: [.034, .017, .068], front: [.0305, .046, .0125], rear: [.0305, -.041, .0142] },
+  barchetta: { pin: .052, half: [.0335, .018, .0695], front: [.0272, .042, .0128], rear: [.0272, -.038, .0134] },
+  rally: { pin: .050, half: [.034, .021, .064], front: [.0274, .0395, .0122], rear: [.0274, -.0375, .01225] },
+  prototipo: { pin: .051, half: [.034, .0185, .071], front: [.0274, .0405, .0114], rear: [.0258, -.037, .0124] },
+  muscolo: { pin: .053, half: [.034, .020, .069], front: [.0274, .0415, .0126], rear: [.0262, -.0385, .0136] },
 };
 const std = o => new THREE.MeshStandardMaterial(o);
 

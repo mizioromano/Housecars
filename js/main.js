@@ -1,21 +1,22 @@
 import * as THREE from 'three';
 import { OrbitControls } from '../vendor/addons/controls/OrbitControls.js';
 import { RoomEnvironment } from './../vendor/addons/environments/RoomEnvironment.js';
-import { insidePoly, distPoly } from './geom.js?v=15';
-import { SlotCar, Rival, LEVELS } from './slotcar.js?v=15';
-import { TrackMesh, SPREAD, FLY } from './trackmesh.js?v=15';
-import { CarModel, GARAGE, loadCars } from './cars.js?v=15';
-import { A, skin } from './arte.js?v=15';
-import { Crash, conePlaces, initPhysics } from './crash.js?v=15';
-import { defaultRoom, houseFromScan, scaled } from './scan.js?v=15';
-import { roomProxies, demoRoom } from './room.js?v=15';
-import { PilotSpot, CarArrow } from './spot.js?v=15';
-import { HouseMap, matrix } from './map.js?v=15';
-import { locate } from './align.js?v=15';
-import { Storm, STUN } from './storm.js?v=15';
-import { FX } from './fx.js?v=15';
-import { Sound } from './audio.js?v=15';
-import { Board, Grip, fmt } from './hud.js?v=15';
+import { insidePoly, distPoly } from './geom.js?v=16';
+import { SlotCar, Rival, LEVELS } from './slotcar.js?v=16';
+import { TrackMesh, SPREAD, FLY } from './trackmesh.js?v=16';
+import { CarModel, GARAGE, TIPO, loadCars } from './cars.js?v=16';
+import { A, skin, needCar, freeCars } from './arte.js?v=16';
+import { Crash, conePlaces, initPhysics } from './crash.js?v=16';
+import { defaultRoom, houseFromScan, scaled } from './scan.js?v=16';
+import { roomProxies, demoRoom } from './room.js?v=16';
+import { PilotSpot, CarArrow } from './spot.js?v=16';
+import { HouseMap, matrix } from './map.js?v=16';
+import { locate } from './align.js?v=16';
+import { Storm, STUN } from './storm.js?v=16';
+import { FX } from './fx.js?v=16';
+import { Sound } from './audio.js?v=16';
+import { Board, Grip, fmt } from './hud.js?v=16';
+import { Vetrina } from './vetrina.js?v=16';
 
 const APP = !!globalThis.PISTA_APP; // vero nell'app per Quest (tools/apk.mjs): niente pagina, si entra subito in casa
 const $ = id => document.getElementById(id), H = 1 / 240, V3 = THREE.Vector3;
@@ -33,11 +34,11 @@ const demo = demoRoom(); let proxies = null, worker, jobId = 0;
 
 // ---------- pista ----------
 function askTrack(room, seed) {
-  const r = { ...room, meshes: undefined, used: G.used }, here = async () => (await import('./worker.js?v=15')).make(r, seed);
+  const r = { ...room, meshes: undefined, used: G.used }, here = async () => (await import('./worker.js?v=16')).make(r, seed);
   if (worker === false) return here();
   return new Promise(res => {
     const id = ++jobId, fail = () => { worker = false; here().then(res); }; // senza worker si calcola qui
-    try { worker ??= new Worker(new URL('./worker.js?v=15', import.meta.url), { type: 'module' }); } catch { return fail(); }
+    try { worker ??= new Worker(new URL('./worker.js?v=16', import.meta.url), { type: 'module' }); } catch { return fail(); }
     const h = e => { if (e.data.id !== id) return; worker.removeEventListener('message', h); G.why = e.data.why; res(e.data.tr); }; worker.addEventListener('message', h); worker.onerror = fail; worker.postMessage({ id, seed, room: r });
   });
 }
@@ -61,15 +62,15 @@ function aimSun() { // in una pista lunga la luce segue l'auto del giocatore, co
 
 // ---------- auto e gara ----------
 function clearCars() { for (const s of G.slots) s.model.dispose(); G.slots = []; storm.hide(); }
-function rivalSpec(i) { return GARAGE[(i + 1 + (G.rnd ??= Math.floor(Math.random() * 3)) * 2) % GARAGE.length]; }
+const rivalOf = i => (i + 1 + (G.rnd ??= Math.floor(Math.random() * 3)) * 2) % GARAGE.length; // sempre di un altro modello
 function putCars() {
   clearCars(); G.phys.cars.forEach(c => G.phys.w.removeRigidBody(c.b)); G.phys.cars = [];
-  [GARAGE[G.car], rivalSpec(G.car)].forEach((spec, k) => {
+  [GARAGE[G.car], GARAGE[rivalOf(G.car)]].forEach((spec, k) => {
     const model = new CarModel(spec), car = new SlotCar(G.tr, G.swap ? 1 - k : k); world.add(model.group); model.pose(car);
     G.slots.push({ k, spec, model, car, body: G.phys.addCar(model), st: 'run', laps: [], t0: 0, rival: new Rival(LEVELS[G.play ? G.level : 1]), last: null, best: null, done: null, crashes: 0 });
   });
 }
-function grid() { putCars(); spot.dim(); G.phys.resetCones(); G.state = 'grid'; G.T = 0; G.lit = 0; G.go = 4.2 + Math.random() * 1.2; G.time = 0; G.winner = null; G.tm.setLights(0); }
+function grid() { if (G.vet.mode === 'scelta' && renderer.xr.isPresenting) G.vet.close(); G.chosen = true; putCars(); spot.dim(); G.phys.resetCones(); G.state = 'grid'; G.T = 0; G.lit = 0; G.go = 4.2 + Math.random() * 1.2; G.time = 0; G.winner = null; G.tm.setLights(0); }
 const human = k => G.play && (k === 0 || G.mode === 'duo');
 const nameOf = k => human(k) ? (G.mode === 'duo' ? 'GIOC. ' + (k + 1) : 'TU') : G.play ? 'RIVALE' : 'CPU ' + (k + 1);
 const wpos = o => world.localToWorld(o.clone());
@@ -119,7 +120,17 @@ function pollFlat(dt) {
 function buzz(k, a, ms) { if (renderer.xr.isPresenting) { const h = G.mode === 'duo' ? (k ? ['left'] : ['right']) : (input.xr.left > input.xr.right ? ['left'] : ['right']); for (const s of h) input.src[s]?.gamepad?.hapticActuators?.[0]?.pulse?.(a, ms); } else if (ms > 60 && input.touch) navigator.vibrate?.(ms); }
 function restart() { if (G.state === 'place') return grid(); if (['race', 'finish', 'grid'].includes(G.state)) { G.swap = !G.swap; grid(); } }
 function setLevel(l) { l = Math.max(0, Math.min(2, l)); if (l === G.level) return; G.level = l; memo('livello', l); for (const s of G.slots) s.rival.level = LEVELS[l]; for (const b of document.querySelectorAll('#livello input')) b.checked = +b.value === l; }
-function swapCar(d) { G.car = (G.car + d + GARAGE.length) % GARAGE.length; const s = G.slots[0]; $('carname') && ($('carname').textContent = GARAGE[G.car].name); if (!s || s.st !== 'run') return; const spec = GARAGE[G.car], m = new CarModel(spec); s.model.dispose(); s.model = m; s.spec = spec; s.body.model = m; world.add(m.group); m.pose(s.car); sound.snap(wpos(m.group.position)); }
+/** Carica l'auto scelta e la sua rivale, poi la mette sul piatto e in pista; le altre lasciano libera la memoria. */
+async function useCar(i) {
+  G.pick = i; const spec = GARAGE[i], r = GARAGE[rivalOf(i)]; names(); await Promise.all([needCar(spec.model), needCar(r.model)]); if (G.pick !== i) return; G.car = i; memo('auto', i); const s = G.slots[0]; G.vet?.label(spec, i, GARAGE.length); G.vet?.car(spec);
+  if (s && s.spec !== spec && s.st === 'run') { const m = new CarModel(spec); s.model.dispose(); s.model = m; s.spec = spec; s.body.model = m; world.add(m.group); m.pose(s.car); sound.snap(wpos(m.group.position)); }
+  freeCars(new Set([spec.model, r.model, ...G.slots.map(s => s.spec.model)]));
+}
+function names() { const s = GARAGE[G.pick]; $('carname').textContent = $('autonome').textContent = s.name; $('autotipo').textContent = `${TIPO[s.model]}, ${G.pick + 1} di ${GARAGE.length}`; }
+function swapCar(d) { const v = G.vet, xr = renderer.xr.isPresenting; if (!v || v.mode === 'titolo') return; if (xr && !['race', 'grid'].includes(G.state)) { v.choose(); v.idle = 0; } if (!xr && G.play) { document.body.classList.add('scelta'); clearTimeout(G.tCard); G.tCard = setTimeout(() => document.body.classList.remove('scelta'), 4000); } return useCar((G.pick + d + GARAGE.length) % GARAGE.length); }
+/** Conferma l'auto: la scelta si chiude e la gara può partire. */
+function confirmCar() { if (G.vet.mode !== 'scelta') return; G.chosen = true; G.vet.close(); sound.snap(); buzz(0, .5, 60); }
+function startTitle(next) { G.vet.title(() => { next(); }); }
 
 // ---------- realtà aumentata ----------
 const grips = {}; for (let i = 0; i < 2; i++) { const g = renderer.xr.getControllerGrip(i); scene.add(g); g.addEventListener('connected', e => { const h = e.data.handedness; if (!e.data.gamepad || e.data.hand) return; g.clear(); const q = grips[h] = new Grip(h === 'left' ? '#1c74d6' : '#d8160f'); g.add(q.group); grips[h].node = g; }); g.addEventListener('disconnected', () => g.clear()); }
@@ -169,7 +180,7 @@ function pollXR(frame, dt) {
   const ses = renderer.xr.getSession(); input.xr.left = input.xr.right = 0;
   for (const s of ses.inputSources) {
     const g = s.gamepad, h = s.handedness; if (!g || s.hand || h === 'none') continue; input.src[h] = s; const p = input.prev[h] ??= {}, hit = i => { const v = !!g.buttons[i]?.pressed, r = v && !p[i]; p[i] = v; return r; };
-    const t = g.buttons[0]?.value || 0; input.xr[h] = t < .04 ? 0 : (t - .04) / .96; const A = hit(4), B = hit(5), x = g.axes[2] || 0, y = g.axes[3] || 0;
+    const t = g.buttons[0]?.value || 0, V = G.vet; input.xr[h] = t < .04 ? 0 : (t - .04) / .96; if (t > .6 && !p.t) { p.t = 1; if (V.mode === 'titolo') V.skip(); else confirmCar(); } if (t < .3) p.t = 0; const A = hit(4), B = hit(5), x = g.axes[2] || 0, y = g.axes[3] || 0;
     if (h === 'right') { if (A) restart(); if (B) nextTrack(); }
     else { if (A && G.state !== 'scan' && !G.busy) { if (G.room?.guessed && capture(ses)) { /* il visore apre la sua scansione */ } else { map.forget(); scan.p.clear(); scan.m.clear(); G.rescan = 1; } } if (B) { G.mode = G.mode === 'cpu' ? 'duo' : 'cpu'; restart(); } }
     if (Math.abs(x) > .7 && !p.x && !g.buttons[1]?.pressed) { p.x = 1; swapCar(Math.sign(x)); } if (Math.abs(x) < .4) p.x = 0;
@@ -189,10 +200,10 @@ async function enterAR() {
     let s; try { s = await ask(APP ? ['local-floor'] : ['unbounded'], []); } catch { s = await ask(['local-floor'], ['unbounded']); }
     G.free = !APP && await s.requestReferenceSpace('unbounded').then(() => true, () => false); // nell'app il confine lo toglie il manifesto if (!G.free) await s.requestReferenceSpace('local-floor').catch(() => { throw Error('il visore non concede uno spazio in cui muoversi'); });
     renderer.xr.setReferenceSpaceType(G.free ? 'unbounded' : 'local-floor'); G.snap = null;
-    s.addEventListener('end', () => { memo('diario', `Ultima partita in AR: spazio senza confine ${G.free ? 'concesso' : 'negato'}, mappa di ${G.room?.polys?.length || 0} stanze, posizione ${map.how || 'letta dal visore'}`); diary(); document.body.classList.remove('xr'); sound.hush(); G.play = false; clearCars(); G.tm?.dispose(); G.tm = null; G.cones?.removeFromParent(); G.job++; G.busy = false; if (APP) { setTimeout(enterAR, 600); return; } setRoom(demo.room); newTrack(); });
+    s.addEventListener('end', () => { memo('diario', `Ultima partita in AR: spazio senza confine ${G.free ? 'concesso' : 'negato'}, mappa di ${G.room?.polys?.length || 0} stanze, posizione ${map.how || 'letta dal visore'}`); diary(); document.body.classList.remove('xr'); G.vet.close(); G.vet.flat(); G.vet.choose(); sound.hush(); G.play = false; clearCars(); G.tm?.dispose(); G.tm = null; G.cones?.removeFromParent(); G.job++; G.busy = false; if (APP) { setTimeout(enterAR, 600); return; } setRoom(demo.room); newTrack(); });
     await renderer.xr.setSession(s); renderer.xr.setFoveation(.4); document.body.classList.add('xr');
     onReset(renderer.xr.getReferenceSpace());
-    if (s.supportedFrameRates && s.updateTargetFrameRate) { const r = [...s.supportedFrameRates]; s.updateTargetFrameRate(r.includes(90) ? 90 : Math.max(...r)).catch(() => {}); } G.slow = 0;
+    if (s.supportedFrameRates && s.updateTargetFrameRate) { const r = [...s.supportedFrameRates]; s.updateTargetFrameRate(r.includes(90) ? 90 : Math.max(...r)).catch(() => {}); } G.slow = 0; G.vet.close(); G.vet.xr(scene); G.chosen = !!G.seen; document.body.classList.remove('intro'); if (!G.seen) { G.seen = 1; startTitle(() => G.vet.choose()); }
     clearCars(); G.tm?.dispose(); G.tm = null; G.cones?.removeFromParent(); demo.group.removeFromParent(); G.play = true; G.nPl = 0; G.asked = G.rescan = 0; scan.p.clear(); scan.m.clear(); map.begin(s); G.base = null; G.used = []; G.state = 'scan'; G.T = 0; G.placed = false; G.job++; G.busy = false;
   } catch (e) { $('hint').textContent = 'Non riesco ad aprire la realtà aumentata: ' + e.message; if (APP) { console.error('AR:', e.message); setTimeout(enterAR, 3000); } }
 }
@@ -206,7 +217,7 @@ function boardSpot(c, d) {
   const e = Math.min(.42, best.e + .05) + H / 2, D = 2.1; return new V3(c.x + Math.sin(best.a) * D, c.y + Math.tan(e) * D, c.z + Math.cos(best.a) * D); // H e WD: altezza e mezza larghezza apparenti, in radianti
 }
 function placeBoard(dt) {
-  const xr = renderer.xr.isPresenting, m = board.mesh, cam = xr ? renderer.xr.getCamera() : camera, c = new V3().setFromMatrixPosition(cam.matrixWorld), t = new V3(); m.visible = xr || (G.play && G.cam === 'orbit');
+  const xr = renderer.xr.isPresenting, m = board.mesh, cam = xr ? renderer.xr.getCamera() : camera, c = new V3().setFromMatrixPosition(cam.matrixWorld), t = new V3(); m.visible = xr ? !G.vet?.open : (G.play && G.cam === 'orbit');
   if (xr) {
     const d = new V3(0, 0, -1).transformDirection(cam.matrixWorld); d.y = 0; d.normalize(); const s = G.tr && G.tm && !['place', 'scan'].includes(G.state) && wpos(spot.group.position);
     if (s && Math.hypot(s.x - c.x, s.z - c.z) < 1.2) { const g = wpos(G.center); d.set(g.x - c.x, 0, g.z - c.z).normalize(); } // al posto pilota: fermo, verso la pista
@@ -219,7 +230,7 @@ function placeBoard(dt) {
 function refresh() {
   const xr = renderer.xr.isPresenting, S = G.state;
   const lv = 'Rivale: ' + LEVELS[G.level].name.toUpperCase() + (G.mode === 'duo' ? ' (2 giocatori)' : '');
-  if (S === 'scan') board.message(G.asked === 1 ? 'SCANSIONE' : 'PISTA!', G.asked === 1 ? ['Segui le istruzioni del visore', 'per far conoscere la casa al gioco'] : map.saved ? ['Uso la mappa della tua casa'] : ['Prendo la mappa della casa dal Quest', 'Serve solo la prima volta'] );
+  if (S === 'scan') board.message(G.asked === 1 ? 'SCANSIONE' : 'HOUSECARS', G.asked === 1 ? ['Segui le istruzioni del visore', 'per far conoscere la casa al gioco'] : map.saved ? ['Uso la mappa della tua casa'] : ['Prendo la mappa della casa dal Quest', 'Serve solo la prima volta'] );
   else if (S === 'place') board.message('VAI AL POSTO PILOTA', ['Mettiti sul cerchio giallo: da lì vedi la pista', `${lv}   ·   stick su e giù per cambiare`, 'La gara parte da sola   ·   A: parti da qui']);
   else if (S === 'think' && xr) board.message('CERCO IL PERCORSO', ['Provo a far passare la pista', 'tra i mobili e dalle porte…']);
   else if (S === 'build' || S === 'undo' || S === 'think') board.message('PISTA IN ARRIVO', xr ? (G.room.guessed ? ['Casa non rilevata: uso lo spazio davanti a te', APP ? 'Serve il permesso «Dati spaziali», poi X' : 'e non vedo i mobili. X: scansiona la casa'] : [`Mappa della casa: ${G.room.polys.length === 1 ? '1 stanza' : G.room.polys.length + ' stanze'}${S === 'build' && G.tr && G.room.polys.length > 1 ? ', pista in ' + G.tr.rooms : ''}`, G.tr?.rough && S === 'build' ? 'Mappa imprecisa: controlla gli oggetti a terra' : lv]) : ['Alza il gas prima delle curve!']);
@@ -234,9 +245,9 @@ function loop(now, frame) {
   step(dt); placeBoard(dt); if (now - tick > 120) { tick = now; refresh(); }
   for (const [h, g] of Object.entries(grips)) { const s = G.slots[h === 'left' && G.mode === 'duo' ? 1 : 0]; g.set(input.xr[h], s && s.st === 'run' ? s.car.load : 0); }
   { const s = G.slots[0], c = xr ? renderer.xr.getCamera() : camera; arrow.set(G.play && s && s.st === 'run' && G.cam !== 'chase' ? wpos(s.model.group.position) : null, c, s?.spec.a, now); }
-  if (!xr) flatCam(dt);
+  if (!xr) flatCam(dt); const vet = G.vet; if (vet?.open) { vet.tick(dt); if (xr) { vet.follow(renderer.xr.getCamera(), dt); vet.idle = (vet.idle || 0) + dt; if (G.chosen && vet.mode === 'scelta' && vet.idle > 6) vet.close(); } }
   if (sound.c) { const c = xr ? renderer.xr.getCamera() : camera, l = sound.c.listener, p = new V3().setFromMatrixPosition(c.matrixWorld), f = new V3(0, 0, -1).transformDirection(c.matrixWorld), u = new V3(0, 1, 0).transformDirection(c.matrixWorld); sound.ear = p; sound.right = new V3().crossVectors(f, u); if (l.positionX) { l.positionX.value = p.x; l.positionY.value = p.y; l.positionZ.value = p.z; l.forwardX.value = f.x; l.forwardY.value = f.y; l.forwardZ.value = f.z; l.upX.value = u.x; l.upY.value = u.y; l.upZ.value = u.z; } }
-  fx.tick(dt, xr ? 900 : renderer.domElement.height / 2); renderer.render(scene, camera);
+  fx.tick(dt, xr ? 900 : renderer.domElement.height / 2); if (!xr && vet?.mode === 'titolo') return vet.full(innerWidth, innerHeight); if (!xr && vet?.mode === 'scelta' && (!G.play || document.body.classList.contains('scelta'))) vet.card($('piatto')); renderer.render(scene, camera);
 }
 function step(dt) {
   spot.tick(dt); const { tm } = G; if (!tm) return; if (G.radius * world.scale.x > 3) aimSun(); tm.tick(G.time2 = (G.time2 || 0) + dt);
@@ -245,7 +256,8 @@ function step(dt) {
     tm.time = G.T; while (G.next < tm.K && G.T > tm.pieces[G.next].t + FLY * .72) { const p = new V3(...tm.pieces[G.next].piv); sound.snap(wpos(p)); fx.sparks(p, 5, tv.set(0, 0, 0), .5); if (renderer.xr.isPresenting && G.next % 3 === 0) buzz(0, .2, 10); G.next++; }
     if (G.T > SPREAD + FLY + .1) { G.cones.visible = true; if (renderer.xr.isPresenting) { putCars(); G.state = 'place'; G.T = G.on = 0; } else grid(); }
   } else if (G.state === 'place') { // si parte quando il giocatore è sul posto pilota (o preme A)
-    const c = wpos(spot.group.position), p = new V3().setFromMatrixPosition(renderer.xr.getCamera().matrixWorld); G.on = Math.hypot(p.x - c.x, p.z - c.z) < .45 ? G.on + dt : 0; if (G.on > .7) { sound.snap(c); buzz(0, .5, 60); grid(); }
+    const c = wpos(spot.group.position), p = new V3().setFromMatrixPosition(renderer.xr.getCamera().matrixWorld); G.on = Math.hypot(p.x - c.x, p.z - c.z) < .45 && !G.vet.open ? G.on + dt : 0; // prima si finisce di scegliere l'auto
+     if (G.on > .7) { sound.snap(c); buzz(0, .5, 60); grid(); }
   } else if (G.state === 'grid') {
     const k = Math.min(5, Math.floor((G.T - .6) / .7) + 1); if (k > G.lit) { G.lit = k; tm.setLights(k); if (G.play) sound.light(); }
     if (G.T > G.go) { tm.setLights(5, '#1dff5a'); if (G.play) { sound.go(); buzz(0, .7, 120); if (G.mode === 'duo') buzz(1, .7, 120); } G.state = 'race'; G.time = 0; G.T = 0; }
@@ -263,20 +275,25 @@ function flatCam(dt) {
 }
 function pilotCam() { const p = wpos(spot.group.position), c = wpos(G.center); camera.position.set(p.x, 1.6, p.z); orbit.target.copy(camera.position).lerp(c, .5); }
 function camMode() { G.cam = { orbit: 'pilot', pilot: 'chase', chase: 'orbit' }[G.cam]; if (G.cam === 'orbit') { camera.position.set(2.7, 2.3, 2.9); orbit.target.set(0, .3, 0); } if (G.cam === 'pilot' && G.center) pilotCam(); resize(); }
-function resize() { const w = innerWidth, h = innerHeight; if (renderer.xr.isPresenting) return; renderer.setSize(w, h, false); camera.aspect = w / h; camera.fov = G.cam === 'pilot' && G.play ? (w < h ? 95 : 72) : w < h ? 68 : 46; camera.updateProjectionMatrix(); if (!G.play && w > 900) camera.setViewOffset(w, h, -w * .16, 0, w, h); else if (!G.play && w < h) camera.setViewOffset(w, h, 0, h * .14, w, h); else camera.clearViewOffset(); }
+function resize() { const w = innerWidth, h = innerHeight; if (renderer.xr.isPresenting) return; renderer.setSize(w, h, false); camera.aspect = w / h; camera.fov = G.cam === 'pilot' && G.play ? (w < h ? 95 : 72) : w < h ? 68 : 46; camera.updateProjectionMatrix(); if (!G.play && w > 900) camera.setViewOffset(w, h, -w * .16, h * .14, w, h); else if (!G.play && w < h) camera.setViewOffset(w, h, 0, h * .14, w, h); else camera.clearViewOffset(); }
 addEventListener('resize', resize);
 
 // ---------- pagina ----------
 $('ar').onclick = enterAR; $('flat').onclick = () => { G.used = []; sound.start(); G.play = true; if (innerWidth < innerHeight) G.cam = 'chase'; document.body.classList.add('play'); resize(); if (G.state === 'race' || G.state === 'finish' || G.state === 'grid') grid(); };
 $('new').onclick = () => newTrack(); $('again').onclick = restart; $('cam').onclick = camMode; $('exit').onclick = () => { G.play = false; if (G.cam !== 'orbit') camera.position.set(2.7, 2.3, 2.9); orbit.target.set(0, .3, 0); G.cam = 'orbit'; sound.hush(); document.body.classList.remove('play'); resize(); };
-$('prev').onclick = () => swapCar(-1); $('nextc').onclick = () => swapCar(1); $('carname').textContent = GARAGE[0].name;
+for (const [id, d] of [['prev', -1], ['nextc', 1], ['autoprima', -1], ['autodopo', 1]]) $(id).onclick = () => swapCar(d);
+{ const c = $('piatto'); let x0 = null; c.onpointerdown = e => { c.setPointerCapture(e.pointerId); x0 = e.clientX; G.vet.hold = 1; }; c.onpointermove = e => { if (x0 === null) return; G.vet.turn += (e.clientX - x0) * .011; x0 = e.clientX; }; c.onpointerup = c.onpointercancel = () => { x0 = null; if (G.vet) G.vet.hold = 0; }; } // col dito o col mouse l'auto si gira a mano
 const pad = $('gas'), mv = e => { const r = pad.getBoundingClientRect(); input.touch = Math.max(0, Math.min(1, (r.bottom - 12 - e.clientY) / (r.height - 24))); }; pad.onpointerdown = e => { pad.setPointerCapture(e.pointerId); mv(e); }; pad.onpointermove = e => { if (pad.hasPointerCapture(e.pointerId)) mv(e); }; pad.onpointerup = pad.onpointercancel = () => input.touch = 0; pad.oncontextmenu = e => e.preventDefault();
 navigator.xr?.isSessionSupported('immersive-ar').then(ok => { if (ok) { $('ar').hidden = false; $('hint').textContent = 'Controller in mano: poi segui il cerchio giallo a terra.'; $('flat').classList.add('second'); } }).catch(() => {});
 G.step = step; G.stopLoop = () => renderer.setAnimationLoop(null); const saved = (() => { try { return JSON.parse(localStorage.suoni || '{}'); } catch { return {}; } })(); // interruttori dei suoni
 for (const b of document.querySelectorAll('#suoni input')) { b.checked = saved[b.name] !== 0; sound.on[b.name] = +b.checked; b.onchange = () => { sound.on[b.name] = +b.checked; try { localStorage.suoni = JSON.stringify(sound.on); } catch { /* senza memoria */ } }; }
-const VER = 15; function diary() { $('ver').textContent = `Versione ${VER}. ${memo('diario') || ''}`; } diary(); // se il browser ha in memoria una versione vecchia, passa da solo alla nuova
+const VER = 16; function diary() { $('ver').textContent = `Versione ${VER}. ${memo('diario') || ''}`; } diary(); // se il browser ha in memoria una versione vecchia, passa da solo alla nuova
 fetch('version.json', { cache: 'no-store' }).then(r => r.json()).then(v => { if (v.v > VER && !location.search.includes('agg=' + v.v)) location.replace('?agg=' + v.v); }).catch(() => {});
 G.setLevel = setLevel; G.spot = spot; G.storm = storm; for (const b of document.querySelectorAll('#livello input')) { b.checked = +b.value === G.level; b.onchange = () => setLevel(+b.value); }
-G.newTrack = newTrack; G.swapCar = swapCar; G.restart = restart; G.camMode = camMode; G.input = input; G.sound = sound; G.resize = resize;
+G.newTrack = newTrack; G.swapCar = swapCar; G.useCar = useCar; G.confirmCar = confirmCar; G.GARAGE = GARAGE; G.loop = loop; G.restart = restart; G.camMode = camMode; G.input = input; G.sound = sound; G.resize = resize;
 resize(); setRoom(demo.room); renderer.setAnimationLoop(loop);
-Promise.all([loadCars(), initPhysics()]).then(() => { document.body.classList.add('ready'); if (APP) return enterAR(); newTrack(+new URLSearchParams(location.search).get('seed') || undefined); }).catch(e => { $('hint').textContent = 'Caricamento non riuscito: ' + e.message; });
+G.pick = G.car = Math.max(0, Math.min(GARAGE.length - 1, +memo('auto') || 0)); names();
+Promise.all([loadCars(), initPhysics(), useCar(G.car)]).then(() => {
+  const v = G.vet = new Vetrina(renderer, sound); v.label(GARAGE[G.car], G.car, GARAGE.length); v.car(GARAGE[G.car]); document.body.classList.add('ready'); if (APP) return enterAR();
+  v.flat(); const go = () => { document.body.classList.remove('intro'); v.choose(); }; if (matchMedia('(prefers-reduced-motion:reduce)').matches || new URLSearchParams(location.search).has('agg')) go(); else { document.body.classList.add('intro'); startTitle(go); const sk = () => { if (!renderer.xr.isPresenting) v.skip(); }; addEventListener('pointerdown', sk); addEventListener('keydown', sk); }
+  newTrack(+new URLSearchParams(location.search).get('seed') || undefined); }).catch(e => { $('hint').textContent = 'Caricamento non riuscito: ' + e.message; });

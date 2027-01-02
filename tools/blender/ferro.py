@@ -118,5 +118,5 @@ else:
         passo('P' if k == 'N' else k); bpy.ops.object.bake(type='NORMAL' if k == 'N' else 'EMIT', margin=10, margin_type='EXTEND', use_clear=True)
         a = np.empty(lato * lato * 16, 'f4'); im.pixels.foreach_get(a); f = 2 if k == 'C' else 4; a = a.reshape(lato * 2, lato * 2, 4)[:, :, :3].reshape(lato * 2 // f, f, lato * 2 // f, f, 3).mean((1, 3))
         if k == 'N': a = a * 2 - 1; a = a / np.maximum(np.linalg.norm(a, axis=2, keepdims=True), 1e-6) * .5 + .5
-        salva('ferro_' + k.lower(), a, k == 'C', 93 if k == 'N' else 90)
+        salva('ferro_' + k.lower(), a, k == 'C', 88 if k == 'N' else 78)
     esporta(o, nomi, 'ferro.glb')

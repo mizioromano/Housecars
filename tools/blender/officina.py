@@ -328,7 +328,7 @@ def salva(name, a, srgb=False, q=92):
     f = os.path.join(ASSET, name + '.jpg'); im.filepath_raw = f; im.file_format = 'JPEG'; im.save(quality=q); bpy.data.images.remove(im); print('FILE', name, w, h, os.path.getsize(f) // 1024, 'KB', flush=True)
 
 
-def cuoci(o, name, lato=2048, sopra=2, samples=24, mappe='CMNK', alto=None, basso=None, qual=None, meta='MNK'):
+def cuoci(o, name, lato=2048, sopra=2, samples=24, mappe='CMNK', alto=None, basso=None, qual=None, meta='MN'):
     """Cuoce i canali nell'atlante. basso: se c'è, si cuoce da o (tutti i pezzi fini) su questo piano."""
     s = motore(samples); alto = alto or lato; W, H = lato * sopra, alto * sopra; res = {}
     for m in MATS.values():
@@ -345,7 +345,7 @@ def cuoci(o, name, lato=2048, sopra=2, samples=24, mappe='CMNK', alto=None, bass
         if k in meta: a = a.reshape(alto // 2, 2, lato // 2, 2, 3).mean((1, 3))
         if k == 'N': v = a * 2 - 1; v /= np.maximum(np.linalg.norm(v, axis=2, keepdims=True), 1e-6); a = v * .5 + .5
         res[k] = a; print('COTTO', name, k, round(time.time() - t0, 1), 's', a.mean((0, 1)).round(3), flush=True)
-        salva(f'{name}_{k.lower()}', a, k == 'C', (qual or {}).get(k, 93 if k == 'N' else 90))
+        salva(f'{name}_{k.lower()}', a, k == 'C', (qual or {}).get(k, {'C': 82, 'M': 76, 'N': 88, 'K': 78}[k]))
     return res
 
 
@@ -371,6 +371,15 @@ def esporta(o, nomi, file, extra=(), spost=None, scala=.01):
     for c in out: c.select_set(True)
     f = os.path.join(ASSET, file); bpy.ops.export_scene.gltf(filepath=f, export_format='GLB', use_selection=True, export_materials='NONE', export_animations=False, export_yup=True, export_normals=True, export_texcoords=True, export_attributes=False, export_vertex_color='NONE')
     print('GLB', file, tot, 'triangoli', os.path.getsize(f) // 1024, 'KB', flush=True)
+
+
+def spessore(o, t, verso):
+    """Dà spessore a una lamiera. La pelle interna e i bordi hanno un posto loro nell'atlante, altrimenti coprirebbero quella esterna."""
+    n = len(o.data.polygons); bpy.context.view_layer.objects.active = o; m = o.modifiers.new('s', 'SOLIDIFY'); m.thickness = t; m.offset = verso; bpy.ops.object.modifier_apply(modifier='s'); l = o.data.uv_layers[0].data
+    for p in o.data.polygons:
+        k = 0 if p.index < n else 1 if p.index < 2 * n else 2
+        for i in p.loop_indices:
+            if k: l[i].uv = (l[i].uv[0] * .4 + 60 * k, l[i].uv[1] * .4)
 
 
 def scena_foto():
