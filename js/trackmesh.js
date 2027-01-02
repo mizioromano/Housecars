@@ -1,8 +1,8 @@
 // Dalla pista matematica a quella vera: piano con slot incavati e rotaie, cordoli, guard-rail, struttura in tubolari di ferro, portale.
 // Materiali e pezzi vengono da Blender (arte.js). Tutta la pista sta in tre mesh più una per le ombre; il montaggio dei pezzi avviene nel vertex shader (nessun costo per la CPU).
 import * as THREE from 'three';
-import { W, LANE, DECK } from './track.js?v=13';
-import { A, skin } from './arte.js?v=13';
+import { W, LANE, DECK } from './track.js?v=15';
+import { A, skin } from './arte.js?v=15';
 
 export const SPREAD = 4.4, FLY = .95;
 

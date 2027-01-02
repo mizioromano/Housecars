@@ -52,6 +52,8 @@ export class Sound {
     if (i > .35) this.play(pick('asse', 3), { pos, vol: i * 1.4, rate: rnd(1.1, 1.4) });
   }
   tumble(pos) { this.play(pick('dadi', 3), { pos, vol: 1.7, rate: rnd(.8, .95) }); }
+  warn(pos) { this.play(pick('semaforo', 3), { pos, vol: .7, rate: 1.5 }); }
+  thunder(pos) { this.play('petardo', { pos, vol: 1, rate: .55 }); this.play(pick('asse', 3), { pos, vol: .7, rate: .5, delay: .05 }); } // registrazioni vere, rallentate
   light() { this.play(pick('semaforo', 3), { vol: .8 }); }
   go() { this.play('via', { vol: .5 }); }
   best() { this.play('via', { vol: .18, rate: 1.5 }); }

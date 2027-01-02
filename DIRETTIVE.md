@@ -27,3 +27,6 @@ Una pagina web non ha un comando per spegnere il confine. Può chiedere una sess
 
 ## App per Quest
 Lo stesso gioco diventa un APK con `node tools/apk.mjs`. Il confine lo toglie il manifesto (`com.oculus.feature.BOUNDARYLESS_APP`), non il codice. L'app entra subito in casa, senza pagina iniziale. La chiave di firma non va mai nel repo.
+
+## Nuvoletta con i fulmini
+Gira sopra la pista e prima di colpire segna in giallo il tratto: frenando o accelerando si evita. Chi è nel tratto resta senza corrente 0,9 s, rivale compreso. Frequenza e preavviso seguono la difficoltà (`STORM` in `js/storm.js`). Niente lampi a tutto campo. Non colpisce nel giro della morte né subito prima.

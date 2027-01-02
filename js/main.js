@@ -1,28 +1,29 @@
 import * as THREE from 'three';
 import { OrbitControls } from '../vendor/addons/controls/OrbitControls.js';
 import { RoomEnvironment } from './../vendor/addons/environments/RoomEnvironment.js';
-import { insidePoly, distPoly } from './geom.js?v=13';
-import { SlotCar, Rival, LEVELS } from './slotcar.js?v=13';
-import { TrackMesh, SPREAD, FLY } from './trackmesh.js?v=13';
-import { CarModel, GARAGE, loadCars } from './cars.js?v=13';
-import { A, skin } from './arte.js?v=13';
-import { Crash, conePlaces, initPhysics } from './crash.js?v=13';
-import { defaultRoom, houseFromScan, scaled } from './scan.js?v=13';
-import { roomProxies, demoRoom } from './room.js?v=13';
-import { PilotSpot, CarArrow } from './spot.js?v=13';
-import { HouseMap, matrix } from './map.js?v=13';
-import { locate } from './align.js?v=13';
-import { FX } from './fx.js?v=13';
-import { Sound } from './audio.js?v=13';
-import { Board, Grip, fmt } from './hud.js?v=13';
+import { insidePoly, distPoly } from './geom.js?v=15';
+import { SlotCar, Rival, LEVELS } from './slotcar.js?v=15';
+import { TrackMesh, SPREAD, FLY } from './trackmesh.js?v=15';
+import { CarModel, GARAGE, loadCars } from './cars.js?v=15';
+import { A, skin } from './arte.js?v=15';
+import { Crash, conePlaces, initPhysics } from './crash.js?v=15';
+import { defaultRoom, houseFromScan, scaled } from './scan.js?v=15';
+import { roomProxies, demoRoom } from './room.js?v=15';
+import { PilotSpot, CarArrow } from './spot.js?v=15';
+import { HouseMap, matrix } from './map.js?v=15';
+import { locate } from './align.js?v=15';
+import { Storm, STUN } from './storm.js?v=15';
+import { FX } from './fx.js?v=15';
+import { Sound } from './audio.js?v=15';
+import { Board, Grip, fmt } from './hud.js?v=15';
 
 const APP = !!globalThis.PISTA_APP; // vero nell'app per Quest (tools/apk.mjs): niente pagina, si entra subito in casa
 const $ = id => document.getElementById(id), H = 1 / 240, V3 = THREE.Vector3;
 const renderer = new THREE.WebGLRenderer({ canvas: $('view'), antialias: true, alpha: true });
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2)); renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1;
 renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap; renderer.xr.enabled = true; renderer.xr.setReferenceSpaceType('local-floor'); renderer.xr.setFramebufferScaleFactor(1.15);
-const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(48, 1, .02, 40), world = new THREE.Group(), sound = new Sound(), fx = new FX(), board = new Board(), spot = new PilotSpot(), arrow = new CarArrow(), memo = (k, v) => { try { if (v !== undefined) localStorage[k] = v; return localStorage[k]; } catch { /* senza memoria */ } };
-scene.add(world, board.mesh, arrow.mesh); world.add(fx.group, spot.group); camera.position.set(3.1, 2.5, 3.3);
+const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(48, 1, .02, 40), world = new THREE.Group(), sound = new Sound(), fx = new FX(), board = new Board(), spot = new PilotSpot(), arrow = new CarArrow(), storm = new Storm(), memo = (k, v) => { try { if (v !== undefined) localStorage[k] = v; return localStorage[k]; } catch { /* senza memoria */ } };
+scene.add(world, board.mesh, arrow.mesh); world.add(fx.group, spot.group, storm.group); camera.position.set(3.1, 2.5, 3.3);
 scene.environment = new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(), .03).texture; scene.environmentIntensity = .55;
 const sun = new THREE.DirectionalLight('#fff1dc', 3.3); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -.0004; sun.shadow.normalBias = .004; sun.shadow.radius = 2.5; scene.add(sun, sun.target);
 const orbit = new OrbitControls(camera, renderer.domElement); orbit.target.set(0, .3, 0); orbit.enableDamping = true; orbit.maxPolarAngle = 1.5; orbit.minDistance = .4; orbit.maxDistance = 7; orbit.autoRotateSpeed = .5;
@@ -32,11 +33,11 @@ const demo = demoRoom(); let proxies = null, worker, jobId = 0;
 
 // ---------- pista ----------
 function askTrack(room, seed) {
-  const r = { ...room, meshes: undefined, used: G.used }, here = async () => (await import('./worker.js?v=13')).make(r, seed);
+  const r = { ...room, meshes: undefined, used: G.used }, here = async () => (await import('./worker.js?v=15')).make(r, seed);
   if (worker === false) return here();
   return new Promise(res => {
     const id = ++jobId, fail = () => { worker = false; here().then(res); }; // senza worker si calcola qui
-    try { worker ??= new Worker(new URL('./worker.js?v=13', import.meta.url), { type: 'module' }); } catch { return fail(); }
+    try { worker ??= new Worker(new URL('./worker.js?v=15', import.meta.url), { type: 'module' }); } catch { return fail(); }
     const h = e => { if (e.data.id !== id) return; worker.removeEventListener('message', h); G.why = e.data.why; res(e.data.tr); }; worker.addEventListener('message', h); worker.onerror = fail; worker.postMessage({ id, seed, room: r });
   });
 }
@@ -59,7 +60,7 @@ function aimSun() { // in una pista lunga la luce segue l'auto del giocatore, co
   if (!G.center) return; const far = G.radius * world.scale.x > 3, c = world.localToWorld((far && G.slots[0]?.model.group.position || G.center).clone()), r = far ? 2.8 : G.radius * world.scale.x, s = sun.shadow.camera; sun.target.position.copy(c); sun.position.copy(c).add(new V3(1.3, 3.6, 1.7)); s.left = s.bottom = -r; s.right = s.top = r; s.near = .5; s.far = 8; s.updateProjectionMatrix(); }
 
 // ---------- auto e gara ----------
-function clearCars() { for (const s of G.slots) s.model.dispose(); G.slots = []; }
+function clearCars() { for (const s of G.slots) s.model.dispose(); G.slots = []; storm.hide(); }
 function rivalSpec(i) { return GARAGE[(i + 1 + (G.rnd ??= Math.floor(Math.random() * 3)) * 2) % GARAGE.length]; }
 function putCars() {
   clearCars(); G.phys.cars.forEach(c => G.phys.w.removeRigidBody(c.b)); G.phys.cars = [];
@@ -84,7 +85,8 @@ function runCar(s, dt, live) {
   if (s.st === 'crash') { model.spin(car.v *= Math.exp(-dt * 1.5)); if ((s.body.still > .45 && s.body.t > .8) || s.body.t > 3) backOnTrack(s); sound.car(s.k, Math.max(0, car.v - s.body.t * 5), 0, 0, wpos(carPos(s))); return; }
   if (s.st === 'back') { s.tb += dt / .75; const t = Math.min(1, s.tb), e = t * t * (3 - 2 * t); model.group.position.lerpVectors(s.from, s.to, e).y += Math.sin(Math.PI * t) * .16; model.group.quaternion.slerpQuaternions(s.fq, s.tq, e); if (t >= 1) { s.st = 'run'; G.phys.capture(s.body); sound.snap(wpos(s.to)); if (human(s.k)) buzz(s.k, .4, 40); } return; }
   let gas = 0;
-  if (live && !s.done) { if (human(s.k)) gas = input.gas(s.k); else { const o = G.slots[1 - s.k], turns = c => c.s / c.track.lanes[c.lane].len; gas = s.rival.gas(car, dt, human(1 - s.k) ? turns(car) - turns(o.car) : 0); } }
+  if (live && !s.done) { if (human(s.k)) gas = input.gas(s.k); else { const o = G.slots[1 - s.k], turns = c => c.s / c.track.lanes[c.lane].len; gas = s.rival.gas(car, dt, human(1 - s.k) ? turns(car) - turns(o.car) : 0) * storm.care(s); } }
+  if (s.stun > 0) { s.stun -= dt; gas = 0; if (Math.random() < dt * 25) fx.sparks(carPos(s), 1, velOf(s), .3); } // fulminata: niente corrente
   s.gas = gas; const i0 = car.i;
   for (let t = dt + (s.rest || 0); ; t -= H) {
     if (t < H) { s.rest = t; break; }
@@ -248,7 +250,12 @@ function step(dt) {
     const k = Math.min(5, Math.floor((G.T - .6) / .7) + 1); if (k > G.lit) { G.lit = k; tm.setLights(k); if (G.play) sound.light(); }
     if (G.T > G.go) { tm.setLights(5, '#1dff5a'); if (G.play) { sound.go(); buzz(0, .7, 120); if (G.mode === 'duo') buzz(1, .7, 120); } G.state = 'race'; G.time = 0; G.T = 0; }
   } else if (G.state === 'race' && G.T > 1.5) tm.setLights(0); else if (G.state === 'finish' && !G.play && G.T > 4) return newTrack();
-  if (G.slots.length) { const live = G.state === 'race' || G.state === 'finish'; for (const s of G.slots) runCar(s, dt, live); G.phys.step(dt, (c, i, p) => { const v = new V3(p.x, p.y, p.z); fx.sparks(v, 4 + i * 18, c.lv, .8); sound.hit(i, wpos(v)); const s = G.slots.find(s => s.body === c); if (s && !s.tum && i > .25) { s.tum = 1; sound.tumble(wpos(v)); } if (s && human(s.k)) buzz(s.k, .3 + i * .6, 50); }); }
+  if (G.slots.length) { const live = G.state === 'race' || G.state === 'finish'; if (G.play) weather(dt); for (const s of G.slots) runCar(s, dt, live); G.phys.step(dt, (c, i, p) => { const v = new V3(p.x, p.y, p.z); fx.sparks(v, 4 + i * 18, c.lv, .8); sound.hit(i, wpos(v)); const s = G.slots.find(s => s.body === c); if (s && !s.tum && i > .25) { s.tum = 1; sound.tumble(wpos(v)); } if (s && human(s.k)) buzz(s.k, .3 + i * .6, 50); }); }
+}
+/** La nuvoletta lavora solo in gara. */
+function weather(dt) {
+  if (G.state !== 'race') { if (storm.state !== 'off') storm.hide(); return; } for (const s of G.slots) s.running = s.st === 'run' && !s.done; const e = storm.tick(dt, G.tr, G.slots, G.level); if (!e) return;
+  const p = wpos(storm.at); if (e === 'segno') { sound.warn(p); return; } sound.thunder(p); fx.sparks(storm.at, 14, tv.set(0, 0, 0), .8); for (const s of e) { s.stun = STUN; s.struck = (s.struck || 0) + 1; fx.smoke(carPos(s), 4, 1.3); if (human(s.k)) buzz(s.k, .9, 220); }
 }
 const cp = new V3(), ct = new V3();
 function flatCam(dt) {
@@ -267,9 +274,9 @@ const pad = $('gas'), mv = e => { const r = pad.getBoundingClientRect(); input.t
 navigator.xr?.isSessionSupported('immersive-ar').then(ok => { if (ok) { $('ar').hidden = false; $('hint').textContent = 'Controller in mano: poi segui il cerchio giallo a terra.'; $('flat').classList.add('second'); } }).catch(() => {});
 G.step = step; G.stopLoop = () => renderer.setAnimationLoop(null); const saved = (() => { try { return JSON.parse(localStorage.suoni || '{}'); } catch { return {}; } })(); // interruttori dei suoni
 for (const b of document.querySelectorAll('#suoni input')) { b.checked = saved[b.name] !== 0; sound.on[b.name] = +b.checked; b.onchange = () => { sound.on[b.name] = +b.checked; try { localStorage.suoni = JSON.stringify(sound.on); } catch { /* senza memoria */ } }; }
-const VER = 13; function diary() { $('ver').textContent = `Versione ${VER}. ${memo('diario') || ''}`; } diary(); // se il browser ha in memoria una versione vecchia, passa da solo alla nuova
+const VER = 15; function diary() { $('ver').textContent = `Versione ${VER}. ${memo('diario') || ''}`; } diary(); // se il browser ha in memoria una versione vecchia, passa da solo alla nuova
 fetch('version.json', { cache: 'no-store' }).then(r => r.json()).then(v => { if (v.v > VER && !location.search.includes('agg=' + v.v)) location.replace('?agg=' + v.v); }).catch(() => {});
-G.setLevel = setLevel; G.spot = spot; for (const b of document.querySelectorAll('#livello input')) { b.checked = +b.value === G.level; b.onchange = () => setLevel(+b.value); }
+G.setLevel = setLevel; G.spot = spot; G.storm = storm; for (const b of document.querySelectorAll('#livello input')) { b.checked = +b.value === G.level; b.onchange = () => setLevel(+b.value); }
 G.newTrack = newTrack; G.swapCar = swapCar; G.restart = restart; G.camMode = camMode; G.input = input; G.sound = sound; G.resize = resize;
 resize(); setRoom(demo.room); renderer.setAnimationLoop(loop);
 Promise.all([loadCars(), initPhysics()]).then(() => { document.body.classList.add('ready'); if (APP) return enterAR(); newTrack(+new URLSearchParams(location.search).get('seed') || undefined); }).catch(e => { $('hint').textContent = 'Caricamento non riuscito: ' + e.message; });

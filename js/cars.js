@@ -1,7 +1,7 @@
 // Le automobili: una GT e una monoposto degli anni '60, modellate e cotte in Blender (tools/blender). Un solo modello, tante livree.
 import * as THREE from 'three';
-import { CAR } from './slotcar.js?v=13';
-import { A, loadArt, skin } from './arte.js?v=13';
+import { CAR } from './slotcar.js?v=15';
+import { A, loadArt, skin } from './arte.js?v=15';
 
 export const GARAGE = [
   { model: 'gt', name: 'GT rosso corsa', a: '#c40a08', b: '#0c0c0e', n: 7 },
