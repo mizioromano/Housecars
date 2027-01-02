@@ -20,6 +20,8 @@ export class FX {
   constructor() { this.group = new THREE.Group(); this.a = new Pool(360, true); this.b = new Pool(320, false); this.group.add(this.a.pts, this.b.pts); }
   sparks(p, n, v, s = 1) { for (let i = 0; i < n; i++) this.a.emit(p, V.set(v.x * .4 + r(1.4) * s, v.y * .4 + Math.random() * 1.1 * s, v.z * .4 + r(1.4) * s), Math.random() < .5 ? [1, .75, .3] : [.6, .8, 1], .006 + Math.random() * .006, .15 + Math.random() * .35); }
   smoke(p, n = 1, s = 1) { for (let i = 0; i < n; i++) this.b.emit(p, V.set(r(.12), .04 + Math.random() * .06, r(.12)), [.75, .75, .78], .016 * s, .5 + Math.random() * .4, .05, 3); }
+  /** Colonna di fumo che sale dal punto colpito e si allarga. */
+  plume(p, n = 22) { for (let i = 0; i < n; i++) { const k = .3 + Math.random() * .25; this.b.emit(p, V.set(r(.09), .05 + Math.random() * .20, r(.09)), [k, k, k * 1.06], .020 + Math.random() * .016, .9 + Math.random() * 1.3, -.02, 4.5); } }
   /** Spruzzi d'acqua dietro le ruote. */
   spray(p, v, n = 1) { for (let i = 0; i < n; i++) this.b.emit(p, V.set(v.x * .35 + r(.5), .25 + Math.random() * .45, v.z * .35 + r(.5)), [.78, .88, 1], .007 + Math.random() * .006, .22 + Math.random() * .2, -3.2); }
   confetti(p) { const c = [[1, .82, 0], [.85, .08, .06], [.1, .5, 1], [1, 1, 1], [.1, .75, .4]]; for (let i = 0; i < 240; i++) this.b.emit(p, V.set(r(1.6), 1 + Math.random() * 1.8, r(1.6)), c[i % 5], .013, 2 + Math.random() * 1.6, -1.6); }

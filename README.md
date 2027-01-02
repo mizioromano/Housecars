@@ -25,6 +25,7 @@ Sullo schermo: cursore GAS, barra spaziatrice o grilletto destro di un gamepad. 
 - `js/track.js` generatore casuale; `js/slotcar.js` fisica nello slot (qui stanno i valori da regolare: `CAR` per l'auto, `LEVELS` per il rivale)
 - `js/crash.js` incidenti (Rapier); `js/trackmesh.js` grafica della pista; `js/cars.js` auto; `js/arte.js` carica modelli e texture
 - `js/vetrina.js` titolo e scelta dell'auto. In `js/cars.js` le dodici livree (`GARAGE`) e le misure dei sei modelli (`SPEC`); in memoria restano solo le auto in uso
+- `js/nuvola.js` nuvole morbide, usate da `js/storm.js` (fulmini) e `js/rain.js` (pioggia)
 - `js/vein.js` percorsi che raggiungono tutta la casa, corridoi compresi
 - `js/space.js` spazio libero, porte e posto pilota; `js/spot.js` cerchio a terra e freccia sull'auto
 - `js/scan.js` lettura della casa; `js/room.js` occlusioni e salotto finto; `js/main.js` gara, comandi, sessione AR

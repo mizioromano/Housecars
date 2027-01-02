@@ -1,23 +1,23 @@
 import * as THREE from 'three';
 import { OrbitControls } from '../vendor/addons/controls/OrbitControls.js';
 import { RoomEnvironment } from './../vendor/addons/environments/RoomEnvironment.js';
-import { insidePoly, distPoly } from './geom.js?v=18';
-import { SlotCar, Rival, LEVELS, limits, validate } from './slotcar.js?v=18';
-import { TrackMesh, SPREAD, FLY } from './trackmesh.js?v=18';
-import { CarModel, GARAGE, TIPO, loadCars } from './cars.js?v=18';
-import { A, skin, needCar, freeCars } from './arte.js?v=18';
-import { Crash, conePlaces, initPhysics } from './crash.js?v=18';
-import { defaultRoom, houseFromScan, scaled } from './scan.js?v=18';
-import { roomProxies, demoRoom } from './room.js?v=18';
-import { PilotSpot, CarArrow } from './spot.js?v=18';
-import { HouseMap, matrix } from './map.js?v=18';
-import { locate } from './align.js?v=18';
-import { Storm, STUN } from './storm.js?v=18';
-import { Rain, soak } from './rain.js?v=18';
-import { FX } from './fx.js?v=18';
-import { Sound } from './audio.js?v=18';
-import { Board, Grip, fmt } from './hud.js?v=18';
-import { Vetrina } from './vetrina.js?v=18';
+import { insidePoly, distPoly } from './geom.js?v=19';
+import { SlotCar, Rival, LEVELS, limits, validate } from './slotcar.js?v=19';
+import { TrackMesh, SPREAD, FLY } from './trackmesh.js?v=19';
+import { CarModel, GARAGE, TIPO, loadCars } from './cars.js?v=19';
+import { A, skin, needCar, freeCars } from './arte.js?v=19';
+import { Crash, conePlaces, initPhysics } from './crash.js?v=19';
+import { defaultRoom, houseFromScan, scaled } from './scan.js?v=19';
+import { roomProxies, demoRoom } from './room.js?v=19';
+import { PilotSpot, CarArrow } from './spot.js?v=19';
+import { HouseMap, matrix } from './map.js?v=19';
+import { locate } from './align.js?v=19';
+import { Storm, STUN } from './storm.js?v=19';
+import { Rain, soak } from './rain.js?v=19';
+import { FX } from './fx.js?v=19';
+import { Sound } from './audio.js?v=19';
+import { Board, Grip, fmt } from './hud.js?v=19';
+import { Vetrina } from './vetrina.js?v=19';
 
 const APP = !!globalThis.PISTA_APP; // vero nell'app per Quest (tools/apk.mjs): niente pagina, si entra subito in casa
 const $ = id => document.getElementById(id), H = 1 / 240, V3 = THREE.Vector3;
@@ -25,7 +25,7 @@ const renderer = new THREE.WebGLRenderer({ canvas: $('view'), antialias: true, a
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2)); renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1;
 renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap; renderer.xr.enabled = true; renderer.xr.setReferenceSpaceType('local-floor'); renderer.xr.setFramebufferScaleFactor(1.15);
 const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(48, 1, .02, 40), world = new THREE.Group(), sound = new Sound(), fx = new FX(), board = new Board(), spot = new PilotSpot(), arrow = new CarArrow(), storm = new Storm(), rain = new Rain(), memo = (k, v) => { try { if (v !== undefined) localStorage[k] = v; return localStorage[k]; } catch { /* senza memoria */ } };
-scene.add(world, board.mesh, arrow.mesh); world.add(fx.group, spot.group, storm.group, rain.group); camera.position.set(3.1, 2.5, 3.3);
+scene.add(world, board.mesh, arrow.mesh); world.add(fx.group, spot.group, storm.group, storm.light, rain.group); camera.position.set(3.1, 2.5, 3.3);
 scene.environment = new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(), .03).texture; scene.environmentIntensity = .55;
 const sun = new THREE.DirectionalLight('#fff1dc', 3.3); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -.0004; sun.shadow.normalBias = .004; sun.shadow.radius = 2.5; scene.add(sun, sun.target);
 const orbit = new OrbitControls(camera, renderer.domElement); orbit.target.set(0, .3, 0); orbit.enableDamping = true; orbit.maxPolarAngle = 1.5; orbit.minDistance = .4; orbit.maxDistance = 7; orbit.autoRotateSpeed = .5;
@@ -35,11 +35,11 @@ const demo = demoRoom(); let proxies = null, worker, jobId = 0;
 
 // ---------- pista ----------
 function askTrack(room, seed) {
-  const r = { ...room, meshes: undefined, used: G.used }, here = async () => (await import('./worker.js?v=18')).make(r, seed);
+  const r = { ...room, meshes: undefined, used: G.used }, here = async () => (await import('./worker.js?v=19')).make(r, seed);
   if (worker === false) return here();
   return new Promise(res => {
     const id = ++jobId, fail = () => { worker = false; here().then(res); }; // senza worker si calcola qui
-    try { worker ??= new Worker(new URL('./worker.js?v=18', import.meta.url), { type: 'module' }); } catch { return fail(); }
+    try { worker ??= new Worker(new URL('./worker.js?v=19', import.meta.url), { type: 'module' }); } catch { return fail(); }
     const h = e => { if (e.data.id !== id) return; worker.removeEventListener('message', h); G.why = e.data.why; res(e.data.tr); }; worker.addEventListener('message', h); worker.onerror = fail; worker.postMessage({ id, seed, room: r });
   });
 }
@@ -277,7 +277,7 @@ function rainSound() { // distanza dalla zona bagnata più vicina; con la pagina
 /** La nuvoletta lavora solo in gara. */
 function weather(dt) {
   if (G.state !== 'race') { if (storm.state !== 'off') storm.hide(); return; } for (const s of G.slots) s.running = s.st === 'run' && !s.done; const e = storm.tick(dt, G.tr, G.slots, G.level); if (!e) return;
-  const p = wpos(storm.at); if (e === 'segno') { sound.warn(p); return; } sound.thunder(p); fx.sparks(storm.at, 14, tv.set(0, 0, 0), .8); for (const s of e) { s.stun = STUN; s.struck = (s.struck || 0) + 1; fx.smoke(carPos(s), 4, 1.3); if (human(s.k)) buzz(s.k, .9, 220); }
+  const p = wpos(storm.at); if (e === 'segno') { sound.warn(p); return; } sound.thunder(p); fx.sparks(storm.at, 40, tv.set(0, 0, 0), 1.05); fx.plume(storm.at); for (const s of e) { s.stun = STUN; s.struck = (s.struck || 0) + 1; fx.smoke(carPos(s), 4, 1.3); if (human(s.k)) buzz(s.k, .9, 220); }
 }
 /** La musica segue lo schermo. G.schermo: 'titolo' o 'menu' quando è aperto uno di quei due; altrimenti conta la gara. */
 function musicNow() { sound.music(G.schermo || (!G.play ? null : ['grid', 'race', 'finish'].includes(G.state) ? 'gara' : 'menu')); }
@@ -301,10 +301,10 @@ const pad = $('gas'), mv = e => { const r = pad.getBoundingClientRect(); input.t
 navigator.xr?.isSessionSupported('immersive-ar').then(ok => { if (ok) { $('ar').hidden = false; $('hint').textContent = 'Controller in mano: poi segui il cerchio giallo a terra.'; $('flat').classList.add('second'); } }).catch(() => {});
 G.step = step; G.stopLoop = () => renderer.setAnimationLoop(null); const saved = (() => { try { return JSON.parse(localStorage.suoni || '{}'); } catch { return {}; } })(); // interruttori dei suoni
 for (const b of document.querySelectorAll('#suoni input')) { b.checked = saved[b.name] !== 0; sound.on[b.name] = +b.checked; b.onchange = () => setSound(b.name, b.checked); }
-const VER = 18; function diary() { $('ver').textContent = `Versione ${VER}. ${memo('diario') || ''}`; } diary(); // se il browser ha in memoria una versione vecchia, passa da solo alla nuova
+const VER = 19; function diary() { $('ver').textContent = `Versione ${VER}. ${memo('diario') || ''}`; } diary(); // se il browser ha in memoria una versione vecchia, passa da solo alla nuova
 fetch('version.json', { cache: 'no-store' }).then(r => r.json()).then(v => { if (v.v > VER && !location.search.includes('agg=' + v.v)) location.replace('?agg=' + v.v); }).catch(() => {});
 G.setLevel = setLevel; G.spot = spot; G.storm = storm; G.rain = rain; G.setSound = setSound; for (const b of document.querySelectorAll('#livello input')) { b.checked = +b.value === G.level; b.onchange = () => setLevel(+b.value); }
-G.newTrack = newTrack; G.swapCar = swapCar; G.useCar = useCar; G.confirmCar = confirmCar; G.GARAGE = GARAGE; G.loop = loop; G.restart = restart; G.camMode = camMode; G.input = input; G.sound = sound; G.resize = resize;
+G.newTrack = newTrack; G.swapCar = swapCar; G.useCar = useCar; G.confirmCar = confirmCar; G.GARAGE = GARAGE; G.loop = loop; G.fx = fx; G.restart = restart; G.camMode = camMode; G.input = input; G.sound = sound; G.resize = resize;
 resize(); setRoom(demo.room); renderer.setAnimationLoop(loop);
 G.pick = G.car = Math.max(0, Math.min(GARAGE.length - 1, +memo('auto') || 0)); names();
 Promise.all([loadCars(), initPhysics(), useCar(G.car)]).then(() => {
