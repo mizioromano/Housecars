@@ -22,14 +22,16 @@ Sullo schermo: cursore GAS, barra spaziatrice o grilletto destro di un gamepad. 
 
 ## File
 - `js/track.js` generatore casuale; `js/slotcar.js` fisica nello slot (qui stanno i valori da regolare: `CAR` per l'auto, `LEVELS` per il rivale)
-- `js/crash.js` incidenti (Rapier); `js/trackmesh.js` grafica della pista; `js/cars.js` auto
+- `js/crash.js` incidenti (Rapier); `js/trackmesh.js` grafica della pista; `js/cars.js` auto; `js/arte.js` carica modelli e texture
 - `js/vein.js` percorsi che raggiungono tutta la casa, corridoi compresi
 - `js/space.js` spazio libero, porte e posto pilota; `js/spot.js` cerchio a terra e freccia sull'auto
 - `js/scan.js` lettura della casa; `js/room.js` occlusioni e salotto finto; `js/main.js` gara, comandi, sessione AR
 
-Prove del generatore e della fisica: `npm test` (`tools/case.mjs`: case piccole, piene di mobili e scansionate male). A ogni modifica: `node tools/versione.mjs N`. `tools/car.mjs` riduce il modello della GT.
+Prove del generatore e della fisica: `npm test` (`tools/case.mjs`: case piccole, piene di mobili e scansionate male). A ogni modifica: `node tools/versione.mjs N`. 
+
+Auto, pista, struttura in tubolari e comandi sono modellati da zero con Blender 5.2 (`tools/blender`): `blender -b --factory-startup -P tools/blender/gt.py -- cuoci` rifà modello e texture in `assets/`; con `-- foto` fa solo le immagini di prova in `tools/blender/render`. Lo stesso vale per `monoposto.py`, `pista.py`, `ferro.py`, `comando.py`; dopo le auto va rifatto `ombre.py`, le sagome leggere che fanno ombra.
 
 ## Crediti
-- GT: "Car Concept" di Eric Chadwick / DGG e Unity Fan, dai glTF Sample Assets di Khronos, CC BY 4.0, https://creativecommons.org/licenses/by/4.0/ (semplificata, loghi rimossi, colori cambiati)
+- Modelli e texture originali, nessun marchio vero: l'unica scritta è HOUSECARS
 - Suoni registrati, tutti CC0: Kenney (kenney.nl), OpenGameArt e Freesound tramite `game-sound-effects`, SFX Kit di Wyzowl tramite `@fastmotion/sfx`, Benjamin Burnes (abstractionmusic.com) per ferro e ingranaggio. Montaggio in `tools/audio.py`, nessun suono sintetico
 - three.js (MIT), Rapier (Apache 2.0): testi in `licenze/`

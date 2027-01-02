@@ -5,6 +5,7 @@ import { insidePoly, distPoly } from './geom.js?v=13';
 import { SlotCar, Rival, LEVELS } from './slotcar.js?v=13';
 import { TrackMesh, SPREAD, FLY } from './trackmesh.js?v=13';
 import { CarModel, GARAGE, loadCars } from './cars.js?v=13';
+import { A, skin } from './arte.js?v=13';
 import { Crash, conePlaces, initPhysics } from './crash.js?v=13';
 import { defaultRoom, houseFromScan, scaled } from './scan.js?v=13';
 import { roomProxies, demoRoom } from './room.js?v=13';
@@ -50,16 +51,12 @@ async function newTrack(seed = (Math.random() * 1e9) | 0) {
   if (G.play) G.used = [...(G.used || []), Array.from({ length: Math.ceil(tr.n / 8) }, (_, i) => [tr.pos[i * 24] * tr.scale, tr.pos[i * 24 + 2] * tr.scale])].slice(-4); // la prossima pista preferirà le zone non ancora usate
   room.doors.push(...(tr.passages || [])); G.tr = tr; G.laps = tr.len > 28 ? 6 : 10; world.scale.setScalar(tr.scale); const rs = scaled(room, tr.scale); G.tm = new TrackMesh(tr, rs); world.add(G.tm.group); G.phys = new Crash(tr, rs);
   const inRoom = (x, z) => rs.polys.some(p => insidePoly(x, z, p) && distPoly(x, z, p) > .05) && !rs.obstacles.some(o => insidePoly(x, z, o.poly) || distPoly(x, z, o.poly) < .04);
-  const pl = conePlaces(tr, rs, inRoom), cone = coneGeo(); G.cones = new THREE.InstancedMesh(cone, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .5 }), Math.max(1, pl.length)); G.cones.count = pl.length; G.cones.castShadow = true; G.cones.frustumCulled = false; G.cones.visible = false; world.add(G.cones); pl.forEach(p => G.phys.addCone(G.cones, p));
+  const pl = conePlaces(tr, rs, inRoom); G.cones = new THREE.InstancedMesh(A.ferro.g.birillo, new THREE.MeshStandardMaterial(skin(A.ferro.t)), Math.max(1, pl.length)); G.cones.count = pl.length; G.cones.castShadow = true; G.cones.frustumCulled = false; G.cones.visible = false; world.add(G.cones); pl.forEach(p => G.phys.addCone(G.cones, p));
   const c = new THREE.Box3().setFromArray(tr.pos), m = c.getCenter(new V3()), r = c.getSize(new V3()).length() / 2 + .3; G.center = m; G.radius = r; spot.place(tr, m); aimSun();
   G.T = 0; G.next = 0; G.state = 'build'; const f = $('feats'); if (f) f.textContent = `${tr.len.toFixed(1).replace('.', ',')} m: ${tr.feats.join(', ')}`;
 }
 function aimSun() { // in una pista lunga la luce segue l'auto del giocatore, così le ombre restano nitide
   if (!G.center) return; const far = G.radius * world.scale.x > 3, c = world.localToWorld((far && G.slots[0]?.model.group.position || G.center).clone()), r = far ? 2.8 : G.radius * world.scale.x, s = sun.shadow.camera; sun.target.position.copy(c); sun.position.copy(c).add(new V3(1.3, 3.6, 1.7)); s.left = s.bottom = -r; s.right = s.top = r; s.near = .5; s.far = 8; s.updateProjectionMatrix(); }
-let _cone; function coneGeo() {
-  if (_cone) return _cone; const P = [[0, .039], [.0016, .039], [.0036, .031], [.0036, .031], [.0063, .021], [.0063, .021], [.0098, .0052], [.0098, .0052], [.014, .0045], [.014, 0]].map(p => new THREE.Vector2(...p)).reverse(); const g = new THREE.LatheGeometry(P, 20), c = [], y = g.attributes.position; const o = new THREE.Color('#ff4a00'), w = new THREE.Color('#ffffff'), k = new THREE.Color('#17181c');
-  for (let i = 0; i < y.count; i++) { const row = i % P.length, q = row <= 2 ? k : row === 5 || row === 6 ? w : o; c.push(q.r, q.g, q.b); } g.setAttribute('color', new THREE.Float32BufferAttribute(c, 3)); return _cone = g;
-}
 
 // ---------- auto e gara ----------
 function clearCars() { for (const s of G.slots) s.model.dispose(); G.slots = []; }

@@ -1,31 +1,15 @@
-// Dalla pista matematica alla plastica: piano con slot e rotaie, cordoli, guard-rail, piloni, neon, portale.
-// Tutta la pista sta in tre mesh; il montaggio dei pezzi avviene nel vertex shader (nessun costo per la CPU).
+// Dalla pista matematica a quella vera: piano con slot incavati e rotaie, cordoli, guard-rail, struttura in tubolari di ferro, portale.
+// Materiali e pezzi vengono da Blender (arte.js). Tutta la pista sta in tre mesh più una per le ombre; il montaggio dei pezzi avviene nel vertex shader (nessun costo per la CPU).
 import * as THREE from 'three';
-import { W, LANE, DECK, makeRng } from './track.js?v=13';
+import { W, LANE, DECK } from './track.js?v=13';
+import { A, skin } from './arte.js?v=13';
 
 export const SPREAD = 4.4, FLY = .95;
 
-function deckTextures() {
-  const w = 1024, h = 512, mk = () => { const c = document.createElement('canvas'); c.width = w; c.height = h; return [c, c.getContext('2d')]; };
-  const [c1, a] = mk(), [c2, b] = mk(), X = r => (r / W + .5) * w, mm = w / (W * 1000);
-  a.fillStyle = '#121317'; a.fillRect(0, 0, w, h); b.fillStyle = 'rgb(0,150,0)'; b.fillRect(0, 0, w, h);
-  const R = makeRng(7); // grana della plastica e scie di gomma
-  for (let i = 0; i < 5200; i++) { const v = R() * 22 | 0; a.fillStyle = `rgba(${v + 20},${v + 20},${v + 25},.45)`; a.fillRect(R() * w, R() * h, 1 + R() * 2, 1 + R() * 6); }
-  for (const o of [-LANE, LANE]) {
-    for (const t of [-.022, .022]) { const g = a.createLinearGradient(X(o + t) - 34, 0, X(o + t) + 34, 0); g.addColorStop(0, 'rgba(5,5,6,0)'); g.addColorStop(.5, 'rgba(5,5,6,.6)'); g.addColorStop(1, 'rgba(5,5,6,0)'); a.fillStyle = g; a.fillRect(X(o + t) - 34, 0, 68, h); }
-    for (const s of [-1, 1]) { // trecce di rame stagnato
-      const x = X(o) + s * 3.6 * mm - 1.9 * mm, k = 3.8 * mm;
-      a.fillStyle = '#b9b2a4'; a.fillRect(x, 0, k, h); b.fillStyle = 'rgb(0,88,255)'; b.fillRect(x, 0, k, h);
-      a.strokeStyle = 'rgba(70,62,50,.55)'; a.lineWidth = 1.6; for (let y = -20; y < h; y += 9) { a.beginPath(); a.moveTo(x, y); a.lineTo(x + k, y + 9); a.moveTo(x + k, y); a.lineTo(x, y + 9); a.stroke(); }
-    }
-    a.fillStyle = '#000'; a.fillRect(X(o) - 1.5 * mm, 0, 3 * mm, h); b.fillStyle = 'rgb(0,255,0)'; b.fillRect(X(o) - 1.5 * mm, 0, 3 * mm, h);
-  }
-  a.fillStyle = '#f4f1e6'; for (const s of [-1, 1]) a.fillRect(X(s * (W / 2 - .006)) - 1.5 * mm, 0, 3 * mm, h);
-  a.fillStyle = 'rgba(244,241,230,.75)'; a.fillRect(w / 2 - 1.1 * mm, h * .2, 2.2 * mm, h * .6);
-  a.fillStyle = '#060607'; a.fillRect(0, 0, w, 4); a.fillRect(0, h - 3, w, 3); a.fillStyle = 'rgba(120,122,130,.5)'; a.fillRect(0, 4, w, 2); // giunto
-  const T = (c, srgb) => { const t = new THREE.CanvasTexture(c); if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; return t; };
-  return { map: T(c1, true), orm: T(c2) };
-}
+// Atlante della pista: 48 × 48 cm, cioè due pezzi da 24 cm in lunghezza. Centro di ogni colonna in cm.
+const SOPRA = 10.5, FIANCO = 21.8, SOTTO = 33, CORD = 44.7, GUARD = 47, CM = 1 / 48, SLOT = .0015, FONDO = -.0055;
+// Atlante del ferro: striscia del tubo (larga quanto la sua circonferenza) e striscia del tondino zincato.
+const TUBO = [.35 * CM, 5.05 * CM], TONDO = [5.85 * CM, 6.85 * CM];
 
 const FN = `
 attribute vec3 aPiv; attribute vec2 aDat; uniform float uT;
@@ -55,8 +39,8 @@ class Buf {
   constructor() { this.p = []; this.n = []; this.uv = []; this.c = []; this.v = []; this.d = []; this.i = []; }
   vert(p, n, u, v, c, pc) { this.p.push(...p); this.n.push(...n); this.uv.push(u, v); this.c.push(c.r, c.g, c.b); this.v.push(...pc.piv); this.d.push(pc.t, pc.seed); return this.p.length / 3 - 1; }
   geo(g, m, col, pc) { // aggiunge una BufferGeometry trasformata
-    g = g.clone().applyMatrix4(m); const P = g.attributes.position, N = g.attributes.normal, b = this.p.length / 3;
-    for (let i = 0; i < P.count; i++) this.vert([P.getX(i), P.getY(i), P.getZ(i)], [N.getX(i), N.getY(i), N.getZ(i)], 0, 0, col, pc);
+    g = g.clone().applyMatrix4(m); const P = g.attributes.position, N = g.attributes.normal, V = g.attributes.uv, b = this.p.length / 3;
+    for (let i = 0; i < P.count; i++) this.vert([P.getX(i), P.getY(i), P.getZ(i)], [N.getX(i), N.getY(i), N.getZ(i)], V ? V.getX(i) : 0, V ? V.getY(i) : 0, col, pc);
     if (g.index) for (const i of g.index.array) this.i.push(b + i); else for (let i = 0; i < P.count; i++) this.i.push(b + i);
   }
   build() {
@@ -65,86 +49,106 @@ class Buf {
   }
 }
 const C = h => new THREE.Color(h);
-let TEX;
+/** Tubo dritto lungo y, alto l, con la striscia di texture avvolta attorno. */
+function pipe(r, l, seg, [u0, u1]) {
+  const g = new THREE.CylinderGeometry(r, r, l, seg, 1, true), v = g.attributes.uv; for (let i = 0; i < v.count; i++) v.setXY(i, u0 + v.getX(i) * (u1 - u0), v.getY(i) * l / .48); return g;
+}
 
 export class TrackMesh {
   constructor(tr, room) {
-    TEX ??= deckTextures();
     this.tr = tr; this.group = new THREE.Group(); this.u = { uT: { value: 0 }, uTime: { value: 0 } };
-    const n = tr.n, K = this.K = Math.max(12, Math.round(tr.len / .24)), deck = new Buf(), trim = new Buf(), glow = new Buf(), { pos, T, U, R } = tr;
+    const n = tr.n, K = this.K = Math.max(12, Math.round(tr.len / .24)), deck = new Buf(), iron = new Buf(), glow = new Buf(), shade = new Buf(), { pos, T, U, R } = tr;
     const at = i => ((i % n) + n) % n, pcs = this.pieces = [];
     for (let k = 0; k < K; k++) { const a = Math.round(k * n / K), b = Math.round((k + 1) * n / K), m = at((a + b) >> 1) * 3; pcs.push({ a, b, k, piv: [pos[m], pos[m + 1], pos[m + 2]], t: k / K * SPREAD, seed: k * 1.37 }); }
     const pt = (i, r, u) => { const a = at(i) * 3; return [0, 1, 2].map(c => pos[a + c] + R[a + c] * r + U[a + c] * u); };
-    const strip = (B, pc, a, b, r0, u0, r1, u1, col, uv, both) => {
-      let dr = r1 - r0, du = u1 - u0; const l = Math.hypot(dr, du); dr /= l; du /= l; let q = -1;
+    // Nastro lungo la pista tra (r0,u0) e (r1,u1). uv: [colonna dell'atlante in cm ai due bordi]; senza uv, u è la distanza percorsa (neon).
+    const strip = (B, pc, a, b, r0, u0, r1, u1, col, uv, v = null) => {
+      const at2 = (r, i) => r.call ? r(i) : r; // un bordo può variare lungo la pista
+      let dr = at2(r1, a) - at2(r0, a), du = u1 - u0; const l = Math.hypot(dr, du) || 1; dr /= l; du /= l; let q = -1;
       for (let i = a; i <= b; i++) {
-        const k = at(i) * 3, nn = [0, 1, 2].map(c => U[k + c] * dr - R[k + c] * du), s = uv ? (i - pc.a) / (pc.b - pc.a) : i * tr.ds;
-        const x = B.vert(pt(i, r0, u0), nn, uv ? uv[0] : s, s, col, pc), y = B.vert(pt(i, r1, u1), nn, uv ? uv[1] : s, s, col, pc);
-        if (q >= 0) { B.i.push(q, q + 1, x, q + 1, y, x); if (both) B.i.push(q, x, q + 1, q + 1, x, y); } q = x;
+        const k = at(i) * 3, nn = [0, 1, 2].map(c => U[k + c] * dr - R[k + c] * du), s = uv ? v ?? (pc.k % 2 + (i - pc.a) / (pc.b - pc.a)) / 2 : i * tr.ds;
+        const x = B.vert(pt(i, at2(r0, i), u0), nn, uv ? uv[0] * CM : s, s, col, pc), y = B.vert(pt(i, at2(r1, i), u1), nn, uv ? uv[1] * CM : s, s, col, pc);
+        if (q >= 0) B.i.push(q, q + 1, x, q + 1, y, x); q = x;
       }
     };
-    const w = W / 2, dark = C('#101115'), red = C('#d8160f'), white = C('#f3efe4'), steel = C('#b8bcc4'), pyl = C('#f0540a'), pylD = C('#2a2c33'), yellow = C('#ffc400');
+    const both = (B, pc, a, b, r0, u0, r1, u1, col, uv) => { strip(B, pc, a, b, r0, u0, r1, u1, col, uv); strip(B, pc, a, b, r1, u1, r0, u0, col, uv && [uv[1], uv[0]]); };
+    // sezione del piano, in senso orario: [r, u, colonna]; ogni lato è un nastro
+    const sect = [], top = (a, b) => sect.push([a, 0, b, 0, SOPRA + a * 100, SOPRA + b * 100]);
+    { let r = -W / 2; for (const o of [-LANE, LANE]) { const a = o - SLOT, b = o + SLOT, c = SOPRA + o * 100; top(r, a); sect.push([a, 0, a, FONDO, c - .1, c - .04], [a, FONDO, b, FONDO, c - .04, c + .04], [b, FONDO, b, 0, c + .04, c + .1]); r = b; } top(r, W / 2); }
+    sect.push([W / 2, 0, W / 2, -DECK, FIANCO + .6, FIANCO - .6], [W / 2, -DECK, -W / 2, -DECK, SOTTO - W * 50, SOTTO + W * 50], [-W / 2, -DECK, -W / 2, 0, FIANCO - .6, FIANCO + .6]);
+    const onda = [[0, 0], [.0022, -.0022], [.006, -.0022], [.008, 0], [.010, -.0022], [.0138, -.0022], [.016, 0]]; // lamiera a W del guard-rail: [altezza, sporgenza verso la pista]
+    const w = W / 2, white = C('#ffffff'), dark = C('#0c0c0d'), F = A.ferro.g;
     for (const p of pcs) {
-      strip(deck, p, p.a, p.b, -w, 0, w, 0, white, [0, 1]);
-      strip(trim, p, p.a, p.b, w, 0, w, -DECK, dark); strip(trim, p, p.a, p.b, w, -DECK, -w, -DECK, dark); strip(trim, p, p.a, p.b, -w, -DECK, -w, 0, dark);
+      for (const [r0, u0, r1, u1, a, b] of sect) strip(deck, p, p.a, p.b, r0, u0, r1, u1, white, [a, b]);
+      strip(shade, p, p.a, p.b, -w, -.001, w, -.001, white); strip(shade, p, p.a, p.b, w, -DECK, -w, -DECK, white);
       for (let i = p.a; i < p.b; i++) {
         const j = at(i), k = Math.abs(tr.kh[j]), L = tr.loop[j];
-        if (k > 1 && !L) { const col = (i >> 1) & 1 ? red : white, e = Math.min(1, (k - 1) * 2) * .02 + .002; strip(trim, p, i, i + 1, w, .0006, w + e, -.003, col); strip(trim, p, i, i + 1, -w - e, -.003, -w, .0006, col); }
+        if (!L && !tr.loop[at(i + 1)] && (k > 1 || Math.abs(tr.kh[at(i + 1)]) > 1)) { // cordolo: piano inclinato, bordo e fondo; nasce e finisce a punta
+          const x = i => w + .0006 + Math.max(0, Math.min(1, (Math.abs(tr.kh[at(i)]) - 1) * 2)) * .0214, X = i => -x(i), c = CORD - 1.1, d = CORD + 1.1;
+          strip(deck, p, i, i + 1, w, .0006, x, -.002, white, [c, d]); strip(deck, p, i, i + 1, x, -.002, x, -.007, white, [d, d - .5]); strip(deck, p, i, i + 1, x, -.007, w, -.009, white, [FIANCO - .5, FIANCO + .5]);
+          strip(deck, p, i, i + 1, X, -.002, -w, .0006, white, [d, c]); strip(deck, p, i, i + 1, X, -.007, X, -.002, white, [d - .5, d]); strip(deck, p, i, i + 1, -w, -.009, X, -.007, white, [FIANCO + .5, FIANCO - .5]);
+        }
         const o = -Math.sign(tr.kh[j]); // guard-rail all'esterno delle curve strette o alte
-        if (!L && k > 1.3) { const r = o * (w + .023); strip(trim, p, i, i + 1, r, .008, r, .021, (i % 14) < 2 ? red : steel, null, true); if (i % 7 === 0) strip(trim, p, i, i + 1, r + o * .001, -.01, r + o * .001, .012, pylD, null, true); }
-        if (L || Math.abs(tr.bank[j]) > .5) for (const s of [-1, 1]) { strip(glow, p, i, i + 1, s * w, -.0095, s * w + .0001 + s * .006, -.003, L ? C('#ff2a6d') : C('#19d3ff'), null, true); }
+        if (!L && k > 1.3) {
+          const r = w + .0235; for (let q = 0; q < 6; q++) { const [h0, d0] = onda[q], [h1, d1] = onda[q + 1]; both(deck, p, i, i + 1, o * (r + d0), .007 + h0, o * (r + d1), .007 + h1, white, [GUARD - .8 + h0 * 100, GUARD - .8 + h1 * 100]); }
+          both(shade, p, i, i + 1, o * r, .007, o * r, .023, white);
+          if (i % 5 === 0) { const a = j * 3, x = new THREE.Vector3(R[a], R[a + 1], R[a + 2]).multiplyScalar(o), y = new THREE.Vector3(U[a], U[a + 1], U[a + 2]); iron.geo(F.paletto, new THREE.Matrix4().makeBasis(x, y, new THREE.Vector3().crossVectors(x, y)).setPosition(...pt(i, o * (r + .0005), 0)), white, p); }
+        }
+        if (L || Math.abs(tr.bank[j]) > .5) for (const s of [-1, 1]) both(glow, p, i, i + 1, s * w, -.0095, s * w + .0001 + s * .006, -.003, L ? C('#ff2a6d') : C('#19d3ff'));
       }
+      // due correnti in tubo sotto le traverse, lungo tutta la pista
+      const N = 5, ru = .005, cu = -DECK - .0107 - ru; for (const c of [-.036, .036]) { let q = -1; for (let i = p.a; ; i = Math.min(p.b, i + 2)) { const k = at(i) * 3, b = iron.p.length / 3; for (let m = 0; m <= N; m++) { const a = m / N * Math.PI * 2, x = Math.cos(a), y = Math.sin(a); iron.vert(pt(i, c + x * ru, cu + y * ru), [0, 1, 2].map(z => R[k + z] * x + U[k + z] * y), TUBO[0] + m / N * (TUBO[1] - TUBO[0]), i * tr.ds / .48, white, p); } if (q >= 0) for (let m = 0; m < N; m++) iron.i.push(q + m, b + m, q + m + 1, q + m + 1, b + m, b + m + 1); q = b; if (i === p.b) break; } }
     }
     // piloni
-    const up = new THREE.Vector3(0, 1, 0), cyl = new THREE.CylinderGeometry(.0075, .0105, 1, 10), base = new THREE.CylinderGeometry(.03, .036, .008, 16), bar = new THREE.BoxGeometry(1, 1, 1), M = new THREE.Matrix4(), q = new THREE.Quaternion();
+    const up = new THREE.Vector3(0, 1, 0), M = new THREE.Matrix4(), q = new THREE.Quaternion(), one = new THREE.Vector3(1, 1, 1);
     const floorAt = (x, z) => { let y = 0; for (const o of room.obstacles || []) if (inside(x, z, o.poly)) y = Math.max(y, o.top); return y; };
     const pieceOf = i => pcs[Math.min(K - 1, Math.floor(at(i) / n * K))];
-    const column = (x, y0, y1, z, col, pc) => { if (y1 - y0 < .012) return; trim.geo(cyl, M.compose(new THREE.Vector3(x, (y0 + y1) / 2, z), q.identity(), new THREE.Vector3(1, y1 - y0, 1)), col, pc); trim.geo(base, M.makeTranslation(x, y0 + .004, z), pylD, pc); };
-    const beam = (a, b, t, col, pc) => { const d = b.clone().sub(a), l = d.length(); trim.geo(bar, M.compose(a.clone().add(b).multiplyScalar(.5), q.setFromUnitVectors(up, d.normalize()), new THREE.Vector3(t, l, t)), col, pc); };
+    const tube = (a, b, r, pc, seg = 10, st = TUBO) => { const d = b.clone().sub(a), l = d.length(); if (l < .004) return; M.compose(a.clone().add(b).multiplyScalar(.5), q.setFromUnitVectors(up, d.normalize()), one); iron.geo(pipe(r, l, seg, st), M, white, pc); shade.geo(pipe(r, l, 4, st), M, white, pc); };
+    const put = (g, x, y, z, a, pc) => iron.geo(g, M.compose(new THREE.Vector3(x, y, z), q.setFromAxisAngle(up, a), one), white, pc);
     const free = (x, z, y, i) => { for (let j = 0; j < n; j += 2) if (pos[j * 3 + 1] < y - .06 && Math.hypot(pos[j * 3] - x, pos[j * 3 + 2] - z) < w + .025) return false; return true; };
     const tall = (room.base || 0) > .3; // pista alta: pochi piloni, per non fare una foresta
-    for (let i = 0, last = -99; i < n; i++) {
-      const a = i * 3; if ((i - last) * tr.ds < (tall ? .6 : .27) || tr.loop[i] || U[a + 1] < .5) continue;
+    let legs = 0; for (let i = 0, last = -99; i < n; i++) {
+      const a = i * 3; if ((i - last) * tr.ds < (tall ? .6 : .36) || tr.loop[i] || U[a + 1] < .5) continue;
       const pc = { ...pieceOf(i) }; pc.t = Math.max(0, pc.t - .3); const e = [-1, 1].map(s => new THREE.Vector3(...pt(i, s * .062, -DECK - .006)));
       const g = e.map(v => floorAt(v.x, v.z)); if (Math.max(e[0].y - g[0], e[1].y - g[1]) < .03) continue;
       if (!e.every(v => free(v.x, v.z, v.y))) continue; last = i;
-      const c = pt(i, 0, 0), hi = !tall && c[1] > .35; e.forEach((v, k) => column(v.x, g[k], v.y, v.z, pyl, pc)); if (tall) for (const y of [.33, .66]) beam(new THREE.Vector3(e[0].x, g[0] + (e[0].y - g[0]) * y, e[0].z), new THREE.Vector3(e[1].x, g[1] + (e[1].y - g[1]) * y, e[1].z), .006, pylD, pc);
-      beam(new THREE.Vector3(...pt(i, -.075, -DECK - .005)), new THREE.Vector3(...pt(i, .075, -DECK - .005)), .011, pyl, pc);
-      if (hi) for (let y = Math.max(...g) + .1, z = 0; y + .12 < Math.min(e[0].y, e[1].y); y += .12, z++) beam(new THREE.Vector3(e[z & 1].x, y, e[z & 1].z), new THREE.Vector3(e[1 - (z & 1)].x, y + .12, e[1 - (z & 1)].z), .005, pylD, pc);
+      const dx = e[1].x - e[0].x, dz = e[1].z - e[0].z, h = Math.atan2(-dz, dx), L = e.map((v, k) => v.y - g[k]), P = (k, y) => new THREE.Vector3(e[k].x, y, e[k].z), y0 = Math.max(...g), y1 = Math.min(e[0].y, e[1].y);
+      iron.geo(F.sella, M.makeBasis(new THREE.Vector3(R[a], R[a + 1], R[a + 2]), new THREE.Vector3(U[a], U[a + 1], U[a + 2]), new THREE.Vector3(R[a], R[a + 1], R[a + 2]).cross(new THREE.Vector3(U[a], U[a + 1], U[a + 2]))).setPosition(...pt(i, 0, -DECK)), white, pc);
+      e.forEach((v, k) => { if (L[k] < .03) return; put(F.piede, v.x, g[k], v.z, h, pc); tube(P(k, g[k] + .004), v, .0075, pc); });
+      if (y1 - y0 > .25) { // traversa bassa con i collari e controvento in tondino
+        const y = y0 + Math.min(.16, (y1 - y0) * .3); tube(P(0, y), P(1, y), .0055, pc, 8); for (const k of [0, 1]) put(F.collare, e[k].x, y, e[k].z, h, pc); const z = ++legs & 1, t = Math.min(y1 - .03, y + .42); tube(P(z, y + .012), P(1 - z, t), .0022, pc, 5, TONDO); if (y1 - t > .2) tube(P(1 - z, t), P(z, y1 - .03), .0022, pc, 5, TONDO);
+      }
     }
     // portali a sostegno dei giri della morte
     for (let i = 0; i < n; i++) if (tr.loop[i] && !tr.loop[at(i - 1)]) {
       let j = i, t = i; while (tr.loop[at(j)]) { if (pos[at(j) * 3 + 1] > pos[at(t) * 3 + 1]) t = j; j++; }
       const m = at(t) * 3, pc = pieceOf(t), r = new THREE.Vector3(R[m], 0, R[m + 2]).normalize(), top = new THREE.Vector3(pos[m], pos[m + 1] + .03, pos[m + 2]);
-      const e = [-1, 1].map(s => top.clone().addScaledVector(r, s * .27)); beam(e[0], e[1], .014, yellow, pc);
-      e.forEach(v => { const y = floorAt(v.x, v.z); beam(new THREE.Vector3(v.x, y, v.z), v, .014, yellow, pc); trim.geo(base, M.makeTranslation(v.x, y + .004, v.z), pylD, pc); });
+      const e = [-1, 1].map(s => top.clone().addScaledVector(r, s * .27)); tube(e[0].clone().addScaledVector(r, -.02), e[1].clone().addScaledVector(r, .02), .0075, pc);
+      const h = Math.atan2(-r.z, r.x); e.forEach((v, k) => { const y = floorAt(v.x, v.z), s = k ? -1 : 1; put(F.piede, v.x, y, v.z, h, pc); tube(new THREE.Vector3(v.x, y + .004, v.z), v.clone().setY(v.y + .015), .0075, pc); put(F.collare, v.x, v.y, v.z, h, pc); tube(v.clone().setY(v.y - .09), v.clone().addScaledVector(r, s * .09), .0022, pc, 5, TONDO); });
+      tube(top, top.clone().setY(pos[m + 1] + DECK), .004, pc, 8); // tirante che regge la sommità del giro
     }
     // traguardo a scacchi e portale di partenza
-    const p0 = pcs[0];
-    for (let y = 0; y < 2; y++) for (let x = 0; x < 14; x++) strip(trim, p0, y, y + 1, -w + .008 + x * (W - .016) / 14, .0008, -w + .008 + (x + 1) * (W - .016) / 14, .0008, (x + y) & 1 ? white : dark);
+    const p0 = pcs[0], cuts = (a, b) => { let o = [[a, b]]; for (const c of [-LANE, LANE]) o = o.flatMap(([x, y]) => x < c + SLOT && y > c - SLOT ? [[x, c - SLOT], [c + SLOT, y]].filter(q => q[1] - q[0] > 1e-5) : [[x, y]]); return o; }; // gli scacchi non coprono gli slot
+    for (let y = 0; y < 2; y++) for (let x = 0; x < 14; x++) { const a = -w + .008 + x * (W - .016) / 14, b = a + (W - .016) / 14; for (const [c, d] of cuts(a, b)) strip(deck, p0, y, y + 1, c, .0004, d, .0004, (x + y) & 1 ? white : dark, [CORD - .5, CORD + .5], .09); }
     const f = pt(0, 0, 0), T0 = new THREE.Vector3(T[0], 0, T[2]).normalize(), R0 = new THREE.Vector3(-T0.z, 0, T0.x);
     this.start = { pos: new THREE.Vector3(...f), T: T0, R: R0 };
     const ga = [-1, 1].map(s => new THREE.Vector3(...f).addScaledVector(R0, s * (w + .04))), gt = f[1] + .2;
-    ga.forEach(v => { const y = floorAt(v.x, v.z); beam(new THREE.Vector3(v.x, y, v.z), new THREE.Vector3(v.x, gt, v.z), .012, red, p0); });
-    beam(new THREE.Vector3(ga[0].x, gt, ga[0].z), new THREE.Vector3(ga[1].x, gt, ga[1].z), .014, red, p0);
+    ga.forEach(v => { for (const d of [0, .024]) { const b = v.clone().addScaledVector(T0, d), y = floorAt(b.x, b.z); tube(b.clone().setY(y), b.clone().setY(gt - .2), .005, p0, 8); } const b = v.clone().addScaledVector(T0, .012); put(F.piede, b.x, floorAt(b.x, b.z), b.z, Math.atan2(-R0.z, R0.x), p0); });
 
-    const mk = (B, mat, cast) => { const m = new THREE.Mesh(B.build(), mat); m.frustumCulled = false; if (cast) { m.castShadow = m.receiveShadow = true; m.customDepthMaterial = patch(new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking }), this.u); } this.group.add(m); return m; };
-    mk(deck, patch(new THREE.MeshStandardMaterial({ map: TEX.map, metalnessMap: TEX.orm, roughnessMap: TEX.orm, metalness: 1, roughness: 1, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 }), this.u), true);
-    mk(trim, patch(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .42, metalness: .05 }), this.u), true);
+    const mk = (B, mat, cast) => { const m = new THREE.Mesh(B.build(), mat); m.frustumCulled = false; m.receiveShadow = true; this.group.add(m); return m; };
+    mk(deck, patch(new THREE.MeshStandardMaterial({ ...skin(A.pista.t), vertexColors: true }), this.u));
+    mk(iron, patch(new THREE.MeshStandardMaterial(skin(A.ferro.t)), this.u));
+    { const m = mk(shade, new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false })); m.receiveShadow = false; m.castShadow = true; m.customDepthMaterial = patch(new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking }), this.u); m.onBeforeRender = () => {}; this.shade = m; } // sagoma semplice: serve solo a fare ombra
     if (glow.i.length) mk(glow, patch(new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false }), this.u, 'diffuseColor.rgb*=.55+.9*pow(.5+.5*sin(vS*9.-uTime*7.),3.);'));
-    // insegna e semaforo
-    const cv = document.createElement('canvas'); cv.width = 512; cv.height = 96; const x = cv.getContext('2d'); x.fillStyle = '#d8160f'; x.fillRect(0, 0, 512, 96); x.fillStyle = '#ffd400'; x.font = '900 italic 74px "Arial Black",Arial,sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('PISTA', 256, 52);
-    for (let i = 0; i < 16; i++) for (let j = 0; j < 6; j++) for (const o of [0, 512 - 96]) { if (i > 5) continue; x.fillStyle = (i + j) & 1 ? '#fff' : '#111'; x.fillRect(o + i * 16, j * 16, 16, 16); }
-    const tx = new THREE.CanvasTexture(cv); tx.colorSpace = THREE.SRGBColorSpace; tx.anisotropy = 4;
-    this.gantry = new THREE.Group(); const sm = new THREE.MeshStandardMaterial({ map: tx, roughness: .5 }), sg = new THREE.PlaneGeometry(W + .07, .044);
-    for (const s of [0, Math.PI]) { const m = new THREE.Mesh(sg, sm); m.position.set(0, .03, s ? -.004 : .004); m.rotation.y = s; this.gantry.add(m); }
-    this.lights = []; const lg = new THREE.SphereGeometry(.0085, 16, 12);
-    for (let i = 0; i < 5; i++) { const m = new THREE.Mesh(lg, new THREE.MeshStandardMaterial({ color: '#240303', roughness: .3, emissive: '#ff1200', emissiveIntensity: 0 })); m.position.set((i - 2) * .034, -.014, 0); this.gantry.add(m); this.lights.push(m.material); }
+    // portale con insegna e semaforo
+    this.gantry = new THREE.Group(); { const m = new THREE.Mesh(F.portale, new THREE.MeshStandardMaterial(skin(A.ferro.t))); m.castShadow = true; this.gantry.add(m); }
+    this.lights = []; const lg = new THREE.SphereGeometry(.0092, 16, 10).scale(1, 1, .55);
+    for (let i = 0; i < 5; i++) { const g = new THREE.Group(), m = new THREE.Mesh(lg, new THREE.MeshStandardMaterial({ color: '#2a0505', roughness: .18, emissive: '#ff1200', emissiveIntensity: 0 })); const d = m.clone(); m.position.z = .0095; d.position.z = -.0055; g.add(m, d); g.position.set((i - 2) * .034, -.0305, 0); this.gantry.add(g); this.lights.push(m.material); }
     this.gantry.position.set(f[0], gt, f[2]); this.gantry.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), T0.clone().negate()); this.group.add(this.gantry); this.gantry.visible = false;
   }
   setLights(k, color = '#ff1200') { this.lights.forEach((m, i) => { m.emissive.set(color); m.emissiveIntensity = i < k ? 4 : 0; }); }
   set time(t) { this.u.uT.value = t; this.gantry.visible = t > .9; }
   tick(t) { this.u.uTime.value = t; }
-  dispose() { this.group.traverse(o => { o.geometry?.dispose(); if (o.material && o.material.map !== TEX.map) o.material.map?.dispose(); o.material?.dispose(); o.customDepthMaterial?.dispose(); }); this.group.removeFromParent(); }
+  dispose() { this.group.traverse(o => { if (o.geometry !== A.ferro.g.portale) o.geometry?.dispose(); o.material?.dispose(); o.customDepthMaterial?.dispose(); }); this.group.removeFromParent(); }
 }
 function inside(x, z, p) { let c = false; for (let i = 0, j = p.length - 1; i < p.length; j = i++) if ((p[i][1] > z) !== (p[j][1] > z) && x < (p[j][0] - p[i][0]) * (z - p[i][1]) / (p[j][1] - p[i][1]) + p[i][0]) c = !c; return c; }
