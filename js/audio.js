@@ -1,6 +1,6 @@
 // Suoni: solo registrazioni vere (ferro che striscia, ingranaggio, urti, plastica, pubblico),
 // collocate nello spazio con il riverbero di una stanza. I file nascono da tools/audio.py.
-import { Music } from './musica.js?v=19';
+import { Music } from './musica.js?v=20';
 const SHOTS = 'dadi1 dadi2 dadi3 plastica1 plastica2 plastica3 legno1 legno2 legno3 colpo1 colpo2 colpo3 asse1 asse2 asse3 incastro1 incastro2 incastro3 incastro4 incastro5 ferro stridio ingranaggio semaforo1 semaforo2 semaforo3 via.mp3 petardo.mp3 applausi.mp3 folla.mp3 pioggia'.split(' ');
 const rnd = (a, b) => a + Math.random() * (b - a), pick = (n, k) => n + (1 + Math.floor(Math.random() * k));
 

@@ -1,7 +1,7 @@
 // Titolo iniziale e scelta dell'auto: un piccolo palco in 3D. In AR sta nella stanza davanti al giocatore, sulla pagina ha una scena e una luce sue.
 import * as THREE from 'three';
-import { A, skin } from './arte.js?v=19';
-import { CarModel, TIPO } from './cars.js?v=19';
+import { A, skin } from './arte.js?v=20';
+import { CarModel, TIPO } from './cars.js?v=20';
 
 const V3 = THREE.Vector3, F = '"Arial Black","Roboto Black",Roboto,Arial,sans-serif', clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x)), out = t => 1 - (1 - t) ** 3, back = t => 1 + 2.2 * (t - 1) ** 3 + 1.2 * (t - 1) ** 2;
 const LX = [-.5928, -.4332, -.2776, -.1303, .0121, .1592, .3052, .4511, .5959], LY = .222, LZ = -.10; // posto di ogni lettera, da tools/blender/titolo.py

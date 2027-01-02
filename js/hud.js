@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { A, skin } from './arte.js?v=19';
+import { A, skin } from './arte.js?v=20';
 const F = '"Arial Black","Roboto Black",Roboto,Arial,sans-serif';
 export const fmt = t => t == null || !isFinite(t) ? '–' : t.toFixed(2).replace('.', ',');
 export class Board {

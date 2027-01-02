@@ -1,24 +1,25 @@
 import * as THREE from 'three';
 import { OrbitControls } from '../vendor/addons/controls/OrbitControls.js';
 import { RoomEnvironment } from './../vendor/addons/environments/RoomEnvironment.js';
-import { insidePoly, distPoly } from './geom.js?v=19';
-import { SlotCar, Rival, LEVELS, limits, validate } from './slotcar.js?v=19';
-import { TrackMesh, SPREAD, FLY } from './trackmesh.js?v=19';
-import { CarModel, GARAGE, TIPO, loadCars } from './cars.js?v=19';
-import { A, skin, needCar, freeCars } from './arte.js?v=19';
-import { Crash, conePlaces, initPhysics } from './crash.js?v=19';
-import { defaultRoom, houseFromScan, scaled } from './scan.js?v=19';
-import { roomProxies, demoRoom } from './room.js?v=19';
-import { PilotSpot, CarArrow } from './spot.js?v=19';
-import { HouseMap, matrix } from './map.js?v=19';
-import { locate } from './align.js?v=19';
-import { Storm, STUN } from './storm.js?v=19';
-import { FINE } from './nuvola.js?v=19';
-import { Rain, soak } from './rain.js?v=19';
-import { FX } from './fx.js?v=19';
-import { Sound } from './audio.js?v=19';
-import { Board, Grip, fmt } from './hud.js?v=19';
-import { Vetrina } from './vetrina.js?v=19';
+import { insidePoly, distPoly } from './geom.js?v=20';
+import { SlotCar, Rival, LEVELS, limits, validate } from './slotcar.js?v=20';
+import { TrackMesh, SPREAD, FLY } from './trackmesh.js?v=20';
+import { CarModel, GARAGE, TIPO, loadCars } from './cars.js?v=20';
+import { A, skin, needCar, freeCars } from './arte.js?v=20';
+import { Crash, conePlaces, initPhysics } from './crash.js?v=20';
+import { defaultRoom, houseFromScan, scaled } from './scan.js?v=20';
+import { roomProxies, demoRoom } from './room.js?v=20';
+import { PilotSpot, CarArrow } from './spot.js?v=20';
+import { HouseMap, matrix } from './map.js?v=20';
+import { locate } from './align.js?v=20';
+import { Storm, STUN } from './storm.js?v=20';
+import { FINE } from './nuvola.js?v=20';
+import { srgbEyes } from './colori.js?v=20';
+import { Rain, soak } from './rain.js?v=20';
+import { FX } from './fx.js?v=20';
+import { Sound } from './audio.js?v=20';
+import { Board, Grip, fmt } from './hud.js?v=20';
+import { Vetrina } from './vetrina.js?v=20';
 
 const APP = !!globalThis.PISTA_APP; // vero nell'app per Quest (tools/apk.mjs): niente pagina, si entra subito in casa
 const $ = id => document.getElementById(id), H = 1 / 240, V3 = THREE.Vector3;
@@ -36,11 +37,11 @@ const demo = demoRoom(); let proxies = null, worker, jobId = 0;
 
 // ---------- pista ----------
 function askTrack(room, seed) {
-  const r = { ...room, meshes: undefined, used: G.used }, here = async () => (await import('./worker.js?v=19')).make(r, seed);
+  const r = { ...room, meshes: undefined, used: G.used }, here = async () => (await import('./worker.js?v=20')).make(r, seed);
   if (worker === false) return here();
   return new Promise(res => {
     const id = ++jobId, fail = () => { worker = false; here().then(res); }; // senza worker si calcola qui
-    try { worker ??= new Worker(new URL('./worker.js?v=19', import.meta.url), { type: 'module' }); } catch { return fail(); }
+    try { worker ??= new Worker(new URL('./worker.js?v=20', import.meta.url), { type: 'module' }); } catch { return fail(); }
     const h = e => { if (e.data.id !== id) return; worker.removeEventListener('message', h); G.why = e.data.why; res(e.data.tr); }; worker.addEventListener('message', h); worker.onerror = fail; worker.postMessage({ id, seed, room: r });
   });
 }
@@ -209,6 +210,7 @@ async function enterAR() {
     G.free = !APP && await s.requestReferenceSpace('unbounded').then(() => true, () => false); if (!G.free) await s.requestReferenceSpace('local-floor').catch(() => { throw Error('il visore non concede uno spazio in cui muoversi'); }); // nell'app il confine lo toglie il manifesto
     renderer.xr.setReferenceSpaceType(G.free ? 'unbounded' : 'local-floor'); G.snap = null;
     s.addEventListener('end', () => { memo('diario', `Ultima partita in AR: spazio senza confine ${G.free ? 'concesso' : 'negato'}, mappa di ${G.room?.polys?.length || 0} stanze, posizione ${map.how || 'letta dal visore'}`); diary(); document.body.classList.remove('xr'); G.vet.close(); G.vet.flat(); G.vet.choose(); sound.hush(); G.play = false; clearCars(); G.tm?.dispose(); G.tm = null; G.cones?.removeFromParent(); G.job++; G.busy = false; if (APP) { setTimeout(enterAR, 600); return; } setRoom(demo.room); newTrack(); });
+    if (APP) console.log('colori:', srgbEyes(renderer));
     await renderer.xr.setSession(s); renderer.xr.setFoveation(.4); document.body.classList.add('xr');
     onReset(renderer.xr.getReferenceSpace());
     if (s.supportedFrameRates && s.updateTargetFrameRate) { const r = [...s.supportedFrameRates]; s.updateTargetFrameRate(r.includes(90) ? 90 : Math.max(...r)).catch(() => {}); } G.slow = 0; G.vet.close(); G.vet.xr(scene); G.chosen = !!G.seen; document.body.classList.remove('intro'); if (!G.seen) { G.seen = 1; startTitle(() => G.vet.choose()); }
@@ -302,7 +304,7 @@ const pad = $('gas'), mv = e => { const r = pad.getBoundingClientRect(); input.t
 navigator.xr?.isSessionSupported('immersive-ar').then(ok => { if (ok) { $('ar').hidden = false; $('hint').textContent = 'Controller in mano: poi segui il cerchio giallo a terra.'; $('flat').classList.add('second'); } }).catch(() => {});
 G.step = step; G.stopLoop = () => renderer.setAnimationLoop(null); const saved = (() => { try { return JSON.parse(localStorage.suoni || '{}'); } catch { return {}; } })(); // interruttori dei suoni
 for (const b of document.querySelectorAll('#suoni input')) { b.checked = saved[b.name] !== 0; sound.on[b.name] = +b.checked; b.onchange = () => setSound(b.name, b.checked); }
-const VER = 19; function diary() { $('ver').textContent = `Versione ${VER}. ${memo('diario') || ''}`; } diary(); // se il browser ha in memoria una versione vecchia, passa da solo alla nuova
+const VER = 20; function diary() { $('ver').textContent = `Versione ${VER}. ${memo('diario') || ''}`; } diary(); // se il browser ha in memoria una versione vecchia, passa da solo alla nuova
 fetch('version.json', { cache: 'no-store' }).then(r => r.json()).then(v => { if (v.v > VER && !location.search.includes('agg=' + v.v)) location.replace('?agg=' + v.v); }).catch(() => {});
 G.setLevel = setLevel; G.spot = spot; G.storm = storm; G.rain = rain; G.setSound = setSound; for (const b of document.querySelectorAll('#livello input')) { b.checked = +b.value === G.level; b.onchange = () => setLevel(+b.value); }
 G.newTrack = newTrack; G.swapCar = swapCar; G.useCar = useCar; G.confirmCar = confirmCar; G.GARAGE = GARAGE; G.loop = loop; G.fx = fx; G.restart = restart; G.camMode = camMode; G.input = input; G.sound = sound; G.resize = resize;
