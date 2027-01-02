@@ -13,26 +13,24 @@ def loc(c):
 def graffi(x, y, n=.68, sc=(3.0, .10)): return noise(4, 4, .7, vec(x * sc[0], y * sc[1], 3.3)).step(n, n + .06)
 
 def plastica_pista(c, sotto=False):
+    """Plastica quasi nera, uniforme e satinata, con la grana fine dello stampo: niente striature né macchie, la luce la disegnano i riflessi."""
     def f():
-        x, y, v, pz = loc(c); g = noise(11, 2, .6); gr = noise(.35, 5, .6); mac = noise(1.3, 5, .65).step(.56, .74)
-        C = mix((.030, .031, .034), (.050, .051, .054), (gr.step(.35, .7) * .7 + g.step(.5, .75) * .5).sat()); R = .60 + gr * .18 - g * .08; H = g * .010
+        x, y, v, pz = loc(c); g = noise(10, 2, .55); va = noise(.5, 3, .5)
+        C = mix((.0042, .0074, .0108), (.0056, .0092, .0132), va.step(.35, .65)); R = .43 + va * .03 + g * .06; H = g * (.022 if c == FIANCO else .065)
+        gi = v.min(24 - v).step(.16, .10); C = mix(C, (.0015, .0015, .0016), gi); R = lerp(R, .95, gi); H = H * (1 - gi)  # fessura tra un pezzo e l'altro
         if not sotto:
-            d = (x.abs() - 5).abs(); sc = (d - 2.2).abs().step(.95, .15) * (.5 + noise(1, 4, .6, vec(x * 1.5, y * .12, 0)) * .8)
-            C = mix(C, (.012, .012, .013), (sc * .75).sat()); R = R - sc * .14
-            s1 = graffi(x, y) * .5; s2 = noise(4, 3, .7, vec(x * .5 + y * .35, y * .5 - x * .1, 8)).step(.72, .75) * .35; C = mix(C, (.16, .16, .16), (s1 + s2).sat()); H = H - (s1 + s2) * .004
-            C = mix(C, (.12, .105, .085), (mac * .30).sat()); R = R + mac * .12
-            bordo = v.min(24 - v).step(.35, .0); C = mix(C, (.10, .10, .10), bordo * noise(6, 3).step(.45, .6) * .7)
-            C = mix(C, (.003, .003, .003), d.step(.20, .15)); R = lerp(R, .95, d.step(.20, .15))
-            # scritta stampata nella plastica, su un pezzo solo, e quadratino dello stampo
-            t = scritta((x + 1.9) / 3.8, (v - 20.9) / .62) * (pz.abs() < .5); q = ((x.abs() - .45).max((v - 2.2).abs() - .45)).abs().step(.07, .03); H = H + t * .03 + q * .02; C = mix(C, (.085, .085, .088), (t * .5 + q * .35).sat())
+            d = (x.abs() - 5).abs(); C = mix(C, (.0015, .0015, .0016), d.step(.20, .15)); R = lerp(R, .95, d.step(.20, .15)); H = H * (1 - d.step(.20, .15))
+            # scritta stampata nella plastica, su un pezzo solo, e quadratino dello stampo: si vedono solo dal rilievo
+            t = scritta((x + 1.9) / 3.8, (v - 20.9) / .62) * (pz.abs() < .5); q = ((x.abs() - .45).max((v - 2.2).abs() - .45)).abs().step(.07, .03); H = H + t * .03 + q * .02
         else:
-            t = scritta((x + 3.9) / 7.8, (v - 12.1) / 1.25) * (1.0 if c == SOTTO else 0.0); H = H + t * .06; C = mix(C, (.075, .075, .08), t * .4); C = mix(C, (.13, .115, .09), mac * .25)
-        C, R = polvere(C, R, .5, .6, (.075, .066, .055)); return dict(C=C, R=R.sat(), H=H)
+            t = scritta((x + 3.9) / 7.8, (v - 12.1) / 1.25) * (1.0 if c == SOTTO else 0.0); H = H + t * .06
+        return dict(C=C, R=R.sat(), H=H)
     return mat('plastica' + str(c), f)
 
 def acciaio_binario():
-    x, y, v, pz = loc(SOPRA); d = (x.abs() - 5).abs(); e = ((d - .44).abs()).step(.06, .14); n = noise(1, 5, .65, vec(x * 9, y * .5, 1)); j = v.min(24 - v).step(1.3, 0); ru = (noise(1.6, 5, .7).step(.55, .7) * .35 + j * noise(3, 4).step(.35, .65) * .8 + e * .55).sat()
-    C = mix(mix((.60, .55, .47), (.38, .34, .29), n.step(.35, .7)), (.16, .085, .04), ru); return dict(C=C, R=(.30 + n * .18 + ru * .4).sat(), M=(1 - ru * .8).sat(), H=n * .004)
+    """Lamierino chiaro e pulito, appena brunito alle giunzioni."""
+    x, y, v, pz = loc(SOPRA); n = noise(1, 4, .6, vec(x * 12, y * .35, 1)); j = v.min(24 - v).step(.45, 0); ru = (j * .55).sat()
+    C = mix(mix((.56, .50, .43), (.44, .39, .33), n.step(.35, .7)), (.16, .085, .04), ru); return dict(C=C, R=(.33 + n * .10 + ru * .4).sat(), M=(1 - ru * .7).sat(), H=n * .003)
 def cordolo():
     x, y, v, pz = loc(CORD); per = (y / 6).frac(); ros = per.step(.02, .035) * (1 - per.step(.44, .455)); n = noise(1.4, 5, .65); ch = noise(3.2, 5, .75, vec(x, y, 5)).step(.66, .70); g = noise(11, 2)
     C = mix(mix((.68, .66, .60), (.50, .47, .41), n.step(.4, .75)), mix((.52, .035, .022), (.36, .03, .02), n.step(.35, .7)), ros); C = mix(C, (.035, .035, .038), ch); s = graffi(x, y, .64) * .35; C = mix(C, (.05, .045, .04), s)
@@ -75,4 +73,4 @@ tutto = unisci(list(PEZZI), 'tutto'); bpy.ops.object.shade_smooth_by_angle(angle
 me = bpy.data.meshes.new('piano'); me.from_pydata([(0, 0, 1), (LATO, 0, 1), (LATO, LATO, 1), (0, LATO, 1)], [], [(0, 1, 2, 3)]); l = me.uv_layers.new(name='UVMap')
 for i, c in enumerate(((0, 0), (1, 0), (1, 1), (0, 1))): l.data[i].uv = c
 piano = bpy.data.objects.new('piano', me); bpy.context.collection.objects.link(piano)
-cuoci(tutto, 'pista', 2048, 2, 32, 'CMN', basso=piano, meta='M')
+cuoci(tutto, 'pista', 2048, 2, 32, 'CMN', basso=piano, meta='M', qual={'C': 93, 'M': 88, 'N': 93})

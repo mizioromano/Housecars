@@ -1,23 +1,23 @@
 import * as THREE from 'three';
 import { OrbitControls } from '../vendor/addons/controls/OrbitControls.js';
 import { RoomEnvironment } from './../vendor/addons/environments/RoomEnvironment.js';
-import { insidePoly, distPoly } from './geom.js?v=17';
-import { SlotCar, Rival, LEVELS, limits, validate } from './slotcar.js?v=17';
-import { TrackMesh, SPREAD, FLY } from './trackmesh.js?v=17';
-import { CarModel, GARAGE, TIPO, loadCars } from './cars.js?v=17';
-import { A, skin, needCar, freeCars } from './arte.js?v=17';
-import { Crash, conePlaces, initPhysics } from './crash.js?v=17';
-import { defaultRoom, houseFromScan, scaled } from './scan.js?v=17';
-import { roomProxies, demoRoom } from './room.js?v=17';
-import { PilotSpot, CarArrow } from './spot.js?v=17';
-import { HouseMap, matrix } from './map.js?v=17';
-import { locate } from './align.js?v=17';
-import { Storm, STUN } from './storm.js?v=17';
-import { Rain, soak } from './rain.js?v=17';
-import { FX } from './fx.js?v=17';
-import { Sound } from './audio.js?v=17';
-import { Board, Grip, fmt } from './hud.js?v=17';
-import { Vetrina } from './vetrina.js?v=17';
+import { insidePoly, distPoly } from './geom.js?v=18';
+import { SlotCar, Rival, LEVELS, limits, validate } from './slotcar.js?v=18';
+import { TrackMesh, SPREAD, FLY } from './trackmesh.js?v=18';
+import { CarModel, GARAGE, TIPO, loadCars } from './cars.js?v=18';
+import { A, skin, needCar, freeCars } from './arte.js?v=18';
+import { Crash, conePlaces, initPhysics } from './crash.js?v=18';
+import { defaultRoom, houseFromScan, scaled } from './scan.js?v=18';
+import { roomProxies, demoRoom } from './room.js?v=18';
+import { PilotSpot, CarArrow } from './spot.js?v=18';
+import { HouseMap, matrix } from './map.js?v=18';
+import { locate } from './align.js?v=18';
+import { Storm, STUN } from './storm.js?v=18';
+import { Rain, soak } from './rain.js?v=18';
+import { FX } from './fx.js?v=18';
+import { Sound } from './audio.js?v=18';
+import { Board, Grip, fmt } from './hud.js?v=18';
+import { Vetrina } from './vetrina.js?v=18';
 
 const APP = !!globalThis.PISTA_APP; // vero nell'app per Quest (tools/apk.mjs): niente pagina, si entra subito in casa
 const $ = id => document.getElementById(id), H = 1 / 240, V3 = THREE.Vector3;
@@ -35,11 +35,11 @@ const demo = demoRoom(); let proxies = null, worker, jobId = 0;
 
 // ---------- pista ----------
 function askTrack(room, seed) {
-  const r = { ...room, meshes: undefined, used: G.used }, here = async () => (await import('./worker.js?v=17')).make(r, seed);
+  const r = { ...room, meshes: undefined, used: G.used }, here = async () => (await import('./worker.js?v=18')).make(r, seed);
   if (worker === false) return here();
   return new Promise(res => {
     const id = ++jobId, fail = () => { worker = false; here().then(res); }; // senza worker si calcola qui
-    try { worker ??= new Worker(new URL('./worker.js?v=17', import.meta.url), { type: 'module' }); } catch { return fail(); }
+    try { worker ??= new Worker(new URL('./worker.js?v=18', import.meta.url), { type: 'module' }); } catch { return fail(); }
     const h = e => { if (e.data.id !== id) return; worker.removeEventListener('message', h); G.why = e.data.why; res(e.data.tr); }; worker.addEventListener('message', h); worker.onerror = fail; worker.postMessage({ id, seed, room: r });
   });
 }
@@ -301,7 +301,7 @@ const pad = $('gas'), mv = e => { const r = pad.getBoundingClientRect(); input.t
 navigator.xr?.isSessionSupported('immersive-ar').then(ok => { if (ok) { $('ar').hidden = false; $('hint').textContent = 'Controller in mano: poi segui il cerchio giallo a terra.'; $('flat').classList.add('second'); } }).catch(() => {});
 G.step = step; G.stopLoop = () => renderer.setAnimationLoop(null); const saved = (() => { try { return JSON.parse(localStorage.suoni || '{}'); } catch { return {}; } })(); // interruttori dei suoni
 for (const b of document.querySelectorAll('#suoni input')) { b.checked = saved[b.name] !== 0; sound.on[b.name] = +b.checked; b.onchange = () => setSound(b.name, b.checked); }
-const VER = 17; function diary() { $('ver').textContent = `Versione ${VER}. ${memo('diario') || ''}`; } diary(); // se il browser ha in memoria una versione vecchia, passa da solo alla nuova
+const VER = 18; function diary() { $('ver').textContent = `Versione ${VER}. ${memo('diario') || ''}`; } diary(); // se il browser ha in memoria una versione vecchia, passa da solo alla nuova
 fetch('version.json', { cache: 'no-store' }).then(r => r.json()).then(v => { if (v.v > VER && !location.search.includes('agg=' + v.v)) location.replace('?agg=' + v.v); }).catch(() => {});
 G.setLevel = setLevel; G.spot = spot; G.storm = storm; G.rain = rain; G.setSound = setSound; for (const b of document.querySelectorAll('#livello input')) { b.checked = +b.value === G.level; b.onchange = () => setLevel(+b.value); }
 G.newTrack = newTrack; G.swapCar = swapCar; G.useCar = useCar; G.confirmCar = confirmCar; G.GARAGE = GARAGE; G.loop = loop; G.restart = restart; G.camMode = camMode; G.input = input; G.sound = sound; G.resize = resize;
