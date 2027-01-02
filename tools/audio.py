@@ -68,3 +68,9 @@ for i, k in enumerate(['snap-firm', 'snap-medium', 'clip-firm', 'clip-medium', '
 for i in (1, 2, 3): shot(f'semaforo{i}', M / f'Click Button {i}.wav')
 shot('via', G / 'opengameart/bell-1.mp3', True, maxs=1.6, fade=.6)
 shot('petardo', F / 'celebration/celebration-popper.flac', True); shot('applausi', F / 'celebration/celebration-applause-big.flac', True); shot('folla', G / 'opengameart/crowd-1.mp3', True, maxs=5, fade=2)
+
+# --- Pioggia: registrazione vera e fitta (OpenGameArt, CC0), pareggiata perché resti un fruscio senza gocce che ticchettano, richiusa in ciclo.
+def rain(p, secs=6, fade=1.2):
+    x = load(p)[int(.8 * SR):]; X = np.fft.rfft(x); f = np.fft.rfftfreq(len(x), 1 / SR); x = np.fft.irfft(X * np.clip(f / 160 - .5, 0, 1) / (1 + (f / 5200) ** 4), len(x)); x, _ = level(x, .03, 3)
+    n, q = int(secs * SR), int(fade * SR); y = x[:n].copy(); w = np.sin(np.linspace(0, np.pi / 2, q)); y[:q] = y[:q] * w + x[n:n + q] * w[::-1]; y /= y.std(); return np.tanh(y * .45)
+save('pioggia', rain(G / 'opengameart/rain-2.mp3')); subprocess.run(['ffmpeg', '-v', 'error', '-y', '-i', out / 'pioggia.wav', '-ar', '22050', out / 'p.wav'], check=True); (out / 'p.wav').replace(out / 'pioggia.wav')

@@ -33,5 +33,6 @@ Auto, pista, struttura in tubolari e comandi sono modellati da zero con Blender 
 
 ## Crediti
 - Modelli e texture originali, nessun marchio vero: l'unica scritta è HOUSECARS
+- Musiche dell'autore del gioco, create con Lyria di Gemini; cicli preparati da `tools/musica.py`
 - Suoni registrati, tutti CC0: Kenney (kenney.nl), OpenGameArt e Freesound tramite `game-sound-effects`, SFX Kit di Wyzowl tramite `@fastmotion/sfx`, Benjamin Burnes (abstractionmusic.com) per ferro e ingranaggio. Montaggio in `tools/audio.py`, nessun suono sintetico
 - three.js (MIT), Rapier (Apache 2.0): testi in `licenze/`

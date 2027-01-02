@@ -12,10 +12,12 @@ export const CAR = {
 };
 const G = 9.81;
 
+/** Velocità limite e di riferimento. track.wet (facoltativo): tenuta laterale di ogni campione bagnato, 0 dove è asciutto. */
 export function limits(track) {
+  if (track.wet) { const w = track.wet; track.wet = null; limits(track); for (const l of track.lanes) l.vDry = l.vRef; track.wet = w; } else for (const l of track.lanes) l.vDry = null;
   for (const l of track.lanes) {
     const n = track.n, v = l.vLim = new Float32Array(n);
-    for (let i = 0; i < n; i++) { let a = .3, b = 7; for (let k = 0; k < 18; k++) { const m = (a + b) / 2, f = forces(track, l, i, m); if (Math.abs(f.lat) * CAR.h > f.nrm * CAR.b || f.nrm < 1) b = m; else a = m; } v[i] = a; }
+    for (let i = 0; i < n; i++) { let a = .3, b = 7; for (let k = 0; k < 18; k++) { const m = (a + b) / 2, f = forces(track, l, i, m), mu = track.wet?.[i]; if (mu && Math.abs(f.lat) > mu * f.nrm * .96 || Math.abs(f.lat) * CAR.h > f.nrm * CAR.b || f.nrm < 1) b = m; else a = m; } v[i] = a; }
     // in un tratto capovolto il limite è la velocità MINIMA, non quella massima
     for (let i = 0; i < n; i++) if (track.loop[i]) v[i] = 7;
     const p = l.vRef = Float32Array.from(v, x => Math.min(x, CAR.vMax));
@@ -32,7 +34,7 @@ export class SlotCar {
   constructor(track, lane) { this.setTrack(track, lane); }
   setTrack(track, lane) { this.track = track; this.lane = lane; this.reset(); }
   reset(s = -.12) {
-    Object.assign(this, { s, v: 0, tilt: 0, tiltV: 0, side: 1, yaw: 0, yawV: 0, load: 0, nrm: G, lat: 0, trigger: 0, acc: 0, crashed: null, lap: s < 0 ? -1 : 0, slip: 0, stall: 0 });
+    Object.assign(this, { s, v: 0, tilt: 0, tiltV: 0, side: 1, yaw: 0, yawV: 0, load: 0, nrm: G, lat: 0, trigger: 0, acc: 0, crashed: null, lap: s < 0 ? -1 : 0, slip: 0, stall: 0, skid: 0, wet: 0 });
     this.locate();
   }
   locate() {
@@ -53,17 +55,20 @@ export class SlotCar {
     const tq = oo * (C.h * c + C.b * s) - nrm * (C.b * c - C.h * s);
     this.tiltV += tq / C.inertia * dt; if (ph > 0 && tq < 0) this.tiltV -= this.tiltV * 2 * dt;
     this.tilt += this.tiltV * dt; if (this.tilt <= 0) { this.tilt = 0; this.tiltV = 0; }
+    // --- asfalto bagnato: oltre la tenuta l'auto scivola di lato, e se insiste esce dallo slot
+    const wet = this.wet = tr.wet?.[i] || 0, over = wet && nrm > .2 ? o / (wet * nrm) : 0; this.skid = Math.max(0, this.skid + (over > 1 ? Math.min(14, (over - 1) * 13) : -3) * dt); if (over) this.load = Math.max(this.load, over);
     // --- coda che scivola prima del limite
-    const want = Math.max(0, this.load - .55) * .5 * -Math.sign(F.lat) * Math.min(1, this.v), k = 260, d = 20;
+    const want = (Math.max(0, (wet ? Math.min(this.load, 1.2) : this.load) - .55) * .5 + this.skid * .45) * -Math.sign(F.lat) * Math.min(1, this.v), k = 260, d = 20;
     this.yawV += ((want - this.yaw) * k - this.yawV * d) * dt; this.yaw += this.yawV * dt; this.slip = Math.abs(this.yaw);
     // --- lungo lo slot
-    let m = C.acc * (trigger - this.v / C.vMax); if (m < 0) m *= .55; const grip = C.mu * Math.max(0, nrm) * .75; m = Math.max(-grip, Math.min(grip, m));
+    let m = C.acc * (trigger - this.v / C.vMax); if (m < 0) m *= .55; const grip = C.mu * (wet ? .55 : 1) * Math.max(0, nrm) * .75; m = Math.max(-grip, Math.min(grip, m));
     const g = -G * l.T[i * 3 + 1], v0 = this.v;
     let a = m + g - C.drag * this.v * Math.abs(this.v) - this.slip * 6 * Math.min(1, this.v);
     const fr = C.roll * dt; this.v += a * dt; this.v = Math.abs(this.v) < fr ? 0 : this.v - Math.sign(this.v) * fr;
     this.acc += ((this.v - v0) / dt - this.acc) * Math.min(1, dt * 14);
     this.s += this.v * dt; this.locate();
     if (Math.abs(this.v) < .06 && l.T[i * 3 + 1] ** 2 > .2) { if ((this.stall += dt) > .4) { this.crashed = 'drop'; return 'crash'; } } else this.stall = 0; // fermo sulla parete del giro della morte: cade
+    if (this.skid > 1) { this.crashed = 'slide'; return 'crash'; }
     if (this.tilt > C.crash) { this.crashed = 'roll'; return 'crash'; }
     if (F.nrm < 0) { this.crashed = F.up < .3 ? 'drop' : 'fly'; return 'crash'; }
     const lap = Math.floor(this.s / l.len); if (lap > this.lap) { this.lap = lap; return 'lap'; }
@@ -82,30 +87,31 @@ export class SlotCar {
 }
 
 /** Pilota automatico: segue il profilo di velocità con una bravura 0…1. */
-export function autopilot(car, skill) {
-  const l = car.track.lanes[car.lane], n = car.track.n, look = Math.round(car.v * .07 / car.track.ds), v = l.vRef[(car.i + look) % n] * skill;
+export function autopilot(car, skill, blind) {
+  const l = car.track.lanes[car.lane], n = car.track.n, look = Math.round(car.v * .07 / car.track.ds), v = (blind && l.vDry || l.vRef)[(car.i + look) % n] * skill;
   return Math.max(0, Math.min(1, v / CAR.vMax + (v - car.v) * 1.6 + .06));
 }
-/** Livelli del rivale. skill: quanto si avvicina al limite; giri: ogni quanti giri, in media, sbaglia e vola fuori; attesa: quanto aspetta chi è indietro. */
+/** Livelli del rivale. skill: quanto si avvicina al limite; giri: ogni quanti giri, in media, sbaglia e vola fuori; attesa: quanto aspetta chi è indietro; bagnato: quanto spesso non si accorge della pioggia. */
 export const LEVELS = [
-  { name: 'Facile', skill: .72, var: .07, giri: 1.5, esita: 1.2, attesa: .2 },
-  { name: 'Media', skill: .81, var: .06, giri: 4, esita: .5, attesa: .08 },
-  { name: 'Difficile', skill: .92, var: .03, giri: 10, esita: .12, attesa: 0 },
+  { name: 'Facile', skill: .72, var: .07, giri: 1.5, esita: 1.2, attesa: .2, bagnato: .12 },
+  { name: 'Media', skill: .81, var: .06, giri: 4, esita: .5, attesa: .08, bagnato: .05 },
+  { name: 'Difficile', skill: .92, var: .03, giri: 10, esita: .12, attesa: 0, bagnato: .015 },
 ];
 const loopAhead = c => { const t = c.track; for (let k = 0; k < 1.4 / t.ds; k += 3) if (t.loop[(c.i + k) % t.n]) return true; return false; };
+const rainAhead = c => { const t = c.track; if (!t.wet) return false; for (let k = 0; k < 1.1 / t.ds; k += 3) if (t.wet[(c.i + k) % t.n]) return true; return false; };
 /** Il rivale: guida bene quanto dice il livello, ogni tanto esita e ogni tanto non molla il gas prima della curva. */
 export class Rival {
   constructor(level) { this.level = level; this.skill = level.skill; this.seg = null; this.oops = this.lift = 0; }
   /** gap: vantaggio sul giocatore, in giri. */
   gas(car, dt, gap = 0, rnd = Math.random) {
-    const L = this.level, len = car.track.lanes[car.lane].len, seg = Math.floor(car.s / .5);
+    const L = this.level, len = car.track.lanes[car.lane].len, seg = Math.floor(car.s / .5); if (rainAhead(car)) this.blind ??= rnd() < L.bagnato; else this.blind = null;
     if (seg !== this.seg) {
       this.seg = seg; this.skill = L.skill + (rnd() - .5) * L.var - Math.max(0, Math.min(.12, gap * L.attesa)); const p = .5 / len;
       if (car.lap >= 0 && !this.oops && rnd() < p / L.giri) this.oops = 4; else if (rnd() < p * L.esita && !loopAhead(car)) this.lift = .25 + rnd() * .5;
     }
     if (this.oops > 0) { this.oops = Math.max(0, this.oops - dt); return 1; } // errore: gas a fondo finché non esce (o gli va bene)
     if (this.lift > 0) { this.lift -= dt; return .12; }
-    return autopilot(car, this.skill);
+    return autopilot(car, this.skill, this.blind);
   }
 }
 /** Un giro simulato: la pista deve essere percorribile su entrambe le corsie. */
