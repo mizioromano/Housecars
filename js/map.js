@@ -1,9 +1,9 @@
 // La mappa della casa, tenuta in memoria: la prima volta si prende dal visore, poi il gioco capisce da solo in che punto della casa si trova,
 // da un'ancora permanente o dalla forma della stanza che il visore vede, e usa tutte le stanze. Le novità la aggiornano in silenzio.
 import * as THREE from 'three';
-import { insidePoly } from './geom.js?v=13';
-import { locate } from './align.js?v=13';
-import { store } from './deposito.js?v=13';
+import { insidePoly } from './geom.js?v=14';
+import { locate } from './align.js?v=14';
+import { store } from './deposito.js?v=14';
 const A = new THREE.Vector3();
 const move = (v, M) => A.fromArray(v).applyMatrix4(M).toArray();
 
